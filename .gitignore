@@ -1,0 +1,6 @@
+# Python leftovers
+__pycache__/
+
+# Blender working files (rebuilt by the scripts) and backup saves
+build/
+*.blend[0-9]
