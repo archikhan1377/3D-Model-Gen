@@ -59,7 +59,7 @@ You need Python 3.13. Install Blender as a Python package:
 pip install bpy==5.3.1
 ```
 
-Build everything (roughly 6 minutes on 4 cores, and about 9 GB of free memory):
+Build everything (about 5 minutes on 4 cores, and about 9 GB of free memory):
 
 ```bash
 python source/build_pip.py
