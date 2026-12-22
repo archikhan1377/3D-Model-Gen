@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pip the forager</title>
+<meta name="claude:search" content="A 3D character viewer for Pip, a small mushroom forager with a teal spotted hat, orange scarf and basket. Drag to spin Pip, zoom, and switch between idle, walk and wave animations. Buttons show the wireframe, the skeleton and the flat colours. Similar to a turntable or model viewer.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Grandstander:wght@700&family=Nunito:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4c063,#173f46);--floor:light-dark(#e2a03f,#0f2f35);--ink:light-dark(#3b2115,#fbeccb);--panel:light-dark(#fff3d6,#0d282d);--on:light-dark(#1f5f66,#f2b04a);--on-ink:light-dark(#fff7e4,#2b170c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 Nunito,system-ui,sans-serif;overflow:hidden}
+main{position:relative;height:100%;display:flex;flex-direction:column}
+#stage{position:absolute;inset:0}
+#stage canvas{display:block;touch-action:none;cursor:grab}
+#stage canvas:active{cursor:grabbing}
+header{position:relative;padding:20px max(4vw,16px) 0;pointer-events:none;max-width:460px}
+h1{font:700 clamp(34px,6vw,52px)/1.05 Grandstander,Nunito,sans-serif;margin:0 0 6px}
+p{margin:0}
+#load{position:absolute;inset:auto 0 45%;text-align:center;font-weight:700;pointer-events:none}
+nav{position:relative;margin-top:auto;padding:0 max(4vw,16px) 18px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:end;pointer-events:none}
+fieldset{pointer-events:auto;border:0;margin:0;padding:5px;background:var(--panel);border-radius:16px;display:flex;flex-wrap:wrap;gap:4px}
+button{font:700 16px/1 Nunito,system-ui,sans-serif;color:var(--ink);background:none;border:0;border-radius:12px;min-height:44px;padding:0 16px;cursor:pointer}
+button[aria-pressed=true]{background:var(--on);color:var(--on-ink)}
+button:focus-visible{outline:3px solid var(--on);outline-offset:2px}
+@media(max-width:520px){button{padding:0 12px}nav{justify-content:center}header{padding-top:14px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+</head>
+<body>
+<main>
+  <div id="stage"></div>
+  <header>
+    <h1>Pip the forager</h1>
+    <p>Drag to look around, pinch or scroll to zoom.</p>
+  </header>
+  <p id="load" role="status">Fetching Pip…</p>
+  <nav>
+    <fieldset id="clips" aria-label="Animation">
+      <button id="idle" data-clip="AN_Pip_Idle" aria-pressed="true">Idle</button>
+      <button id="walk" data-clip="AN_Pip_Walk" aria-pressed="false">Walk</button>
+      <button id="wave" data-clip="AN_Pip_Wave" aria-pressed="false">Wave</button>
+    </fieldset>
+    <fieldset aria-label="View">
+      <button id="wire" aria-pressed="false">Wireframe</button>
+      <button id="bones" aria-pressed="false">Skeleton</button>
+      <button id="spin" aria-pressed="false">Spin</button>
+    </fieldset>
+  </nav>
+</main>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const $ = id => document.getElementById(id), note = $('load');
+const css = name => {                                  // resolve light-dark() to a plain colour
+  const e = document.createElement('i'); e.style.color = `var(${name})`; document.body.append(e);
+  const c = getComputedStyle(e).color; e.remove(); return new THREE.Color(c);
+};
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+$('stage').append(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
+scene.environmentIntensity = .6;
+scene.add(new THREE.HemisphereLight('#fff6e6', '#e6b070', .9));      // warm light bouncing up under the hat
+const sun = new THREE.DirectionalLight('#fff0d8', 2.4);
+sun.position.set(-1.2, 2.4, 2);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.radius = 5; sun.shadow.normalBias = .002; sun.shadow.bias = -.0006;
+Object.assign(sun.shadow.camera, { left: -.9, right: .9, top: 1.2, bottom: -.6, near: .5, far: 6 });
+scene.add(sun);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(.85, 72), new THREE.MeshBasicMaterial());
+const shade = new THREE.Mesh(new THREE.CircleGeometry(.85, 72), new THREE.ShadowMaterial({ opacity: .34 }));
+floor.rotation.x = shade.rotation.x = -Math.PI / 2;
+floor.position.y = -.004; shade.position.y = -.002; shade.receiveShadow = true;
+scene.add(floor, shade);
+
+const camera = new THREE.PerspectiveCamera(28, 1, .05, 30);
+camera.position.set(.95, .85, 2.75);
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.target.set(0, .47, 0);
+orbit.enableDamping = true; orbit.enablePan = false;
+orbit.minDistance = .8; orbit.maxDistance = 6; orbit.maxPolarAngle = 1.62;
+
+function theme() { floor.material.color.copy(css('--floor')); }
+new MutationObserver(theme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme);
+theme();
+
+function size() {
+  const w = $('stage').clientWidth, h = $('stage').clientHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.fov = w < h ? 2 * Math.atan(Math.tan(.244) * Math.min(1.35, h / w)) * 180 / Math.PI : 28;   // keep the hat in frame on phones
+  camera.updateProjectionMatrix();
+}
+const watch = new ResizeObserver(size); watch.observe($('stage'));
+
+const press = (b, on) => b.setAttribute('aria-pressed', on);
+const pressed = b => b.getAttribute('aria-pressed') === 'true';
+let mixer, actions = {}, current, lines = [], skins = [], skeleton;
+
+function play(name) {
+  const next = actions[name];
+  if (!next) return;
+  for (const b of $('clips').children) press(b, b.dataset.clip === name);
+  if (next !== current) {
+    next.reset().play();
+    if (current) current.crossFadeTo(next, .3);
+    current = next;
+  } else next.reset().play();
+}
+$('clips').addEventListener('click', e => e.target.dataset.clip && play(e.target.dataset.clip));
+$('wire').addEventListener('click', e => { const on = !pressed(e.target); press(e.target, on); lines.forEach(l => l.visible = on); });
+$('bones').addEventListener('click', e => { const on = !pressed(e.target); press(e.target, on); if (!skeleton) return; skeleton.visible = on; skins.forEach(s => { s.material.transparent = on; s.material.opacity = on ? .38 : 1; s.material.needsUpdate = true; }); });
+$('spin').addEventListener('click', e => { const on = !pressed(e.target); press(e.target, on); orbit.autoRotate = on; });
+
+try {
+  const res = await fetch('Pip.glb');
+  if (!res.ok) throw new Error(res.status);
+  const reader = res.body.getReader(), parts = [];
+  for (let got = 0; ;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value); got += value.length;
+    note.textContent = `Fetching Pip… ${(got / 1e6).toFixed(1)} MB`;
+  }
+  const gltf = await new GLTFLoader().parseAsync(await new Blob(parts).arrayBuffer(), '');
+  const pip = gltf.scene;
+  pip.traverse(o => { if (o.isSkinnedMesh) skins.push(o); });
+  for (const o of skins) {
+    o.castShadow = o.receiveShadow = true; o.frustumCulled = false;
+    const l = new THREE.SkinnedMesh(o.geometry, new THREE.MeshBasicMaterial({ color: '#1b0f08', wireframe: true, transparent: true, opacity: .55, polygonOffset: true, polygonOffsetFactor: -2 }));
+    l.bind(o.skeleton, o.bindMatrix); l.frustumCulled = false; l.visible = false;
+    o.parent.add(l); lines.push(l);
+  }
+  scene.add(pip);
+  skeleton = new THREE.SkeletonHelper(pip); skeleton.visible = false;
+  skeleton.material.depthTest = false; skeleton.renderOrder = 5;
+  skeleton.setColors(new THREE.Color('#ffffff'), new THREE.Color('#d8352a'));
+  scene.add(skeleton);
+  mixer = new THREE.AnimationMixer(pip);
+  for (const c of gltf.animations) actions[c.name] = mixer.clipAction(c);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    for (const b of $('clips').children) press(b, false);        // stand still until asked
+  } else play('AN_Pip_Idle');
+  note.remove();
+  window.pip = { gltf, mixer, actions, play, camera, orbit, renderer, scene, skins };
+} catch (err) {
+  note.textContent = 'Pip could not be loaded. Reload the page to try again.';
+  console.error(err);
+}
+
+const clock = new THREE.Timer();
+renderer.setAnimationLoop(t => {
+  clock.update(t);
+  mixer?.update(Math.min(clock.getDelta(), .1));
+  orbit.update();
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
