@@ -78,7 +78,9 @@ Good first experiments:
 
 Finished pictures are kept and skipped next time. After changing the fight itself, delete `build/frames_quick` first.
 
-The full-quality version is the same command without `--quick`. It takes about an hour and a half on 4 processor cores.
+The full-quality version is the same command without `--quick`. It draws every picture at the full
+1920 x 1080 size and takes about two and a half hours on 4 processor cores. If you stop it, run it again and it
+carries on from the last finished picture.
 
 ## Credits
 
