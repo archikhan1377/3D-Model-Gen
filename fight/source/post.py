@@ -162,9 +162,9 @@ def portrait(folder, f, joint, tag, size):
         return None
     k = im.shape[1] / 1280
     (xy,), (d,) = on_screen((Z[tag + "H"][f, IX[tag]["head"]] + Z[tag + "T"][f, IX[tag]["head"]]) / 2, f)
-    r = CAM["lens"][f] / 36 * 1280 / d * .165
+    r = CAM["lens"][f] / 36 * 1280 / d * (.180 if tag == "V" else .165)
     x, y = xy
-    M = np.float32([[size / (2 * r * k), 0, size / 2 - x * k * size / (2 * r * k)], [0, size / (2 * r * k), size / 2 - (y - r * .02) * k * size / (2 * r * k)]])
+    M = np.float32([[size / (2 * r * k), 0, size / 2 - x * k * size / (2 * r * k)], [0, size / (2 * r * k), size / 2 - (y + r * (.24 if tag == "V" else -.02)) * k * size / (2 * r * k)]])
     q = cv2.warpAffine(im, M, (size, size), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)[..., ::-1].astype(np.float32)
     return np.clip((q / 255) ** .72 * 255 * 1.12, 0, 255)
 
@@ -397,7 +397,7 @@ def dust(img, f):
         img[:] = img * (1 - a) + np.array(tint, np.float32) * a
 
 
-def zoom_blur(img, centre, amount, steps=7):
+def zoom_blur(img, centre, amount, steps=14):
     """Smears the picture outwards from the hit."""
     h, w = img.shape[:2]
     small = cv2.resize(img, (w // 2, h // 2), interpolation=cv2.INTER_AREA)
@@ -409,7 +409,7 @@ def zoom_blur(img, centre, amount, steps=7):
     acc = cv2.resize(acc / steps, (w, h), interpolation=cv2.INTER_LINEAR)
     y, x = np.mgrid[0:h, 0:w].astype(np.float32)
     r = np.hypot(x - centre[0] * S, y - centre[1] * S) / (w * .30)
-    m = np.clip(r - .25, 0, 1)[..., None]
+    m = np.clip(r - .45, 0, 1)[..., None]
     return img * (1 - m) + acc * m
 
 
@@ -464,7 +464,7 @@ def run(args):
     folder, tmp, a, b, warm = args
     cv2.setNumThreads(1)
     size = int(80 * S)
-    faces = {t: portrait(folder, f, "head", t, size) for t, f in (("V", E["BURST2"] - 6), ("C", E["RAGE"] + 9))}
+    faces = {t: portrait(folder, f, "head", t, size) for t, f in (("V", E["CUT_CHARGE"]), ("C", E["RAGE"] + 9))}
     aura = dict(V=Aura("V"), C=Aura("C"))
     for f in range(warm, b):
         if f and CAM["cut"][f] != CAM["cut"][f - 1]:
@@ -493,8 +493,15 @@ def run(args):
         if lay.any():
             img = screen(img, cv2.resize(lay, (W, H), interpolation=cv2.INTER_CUBIC))
         dust(img, f)
+        for n in ("BLOCK", "FACE", "P1", "P2", "P3", "SIDE", "UPPER", "SUPER"):    # a hot flash in the heart of every hit star
+            k = f - E[n]
+            if 0 <= k < 8:
+                (c,), (d,) = on_screen(HITS[n]["pos"], f)
+                r = CAM["lens"][f] / 36 * W / d * .085 * HITS[n]["size"] ** .95 * (1 - k / 10)
+                m = np.exp(-(((_x - c[0] * S) ** 2 + (_y - c[1] * S) ** 2) / (2 * r * r)) ** .8)[..., None] * (1 - k / 8) ** .6
+                img = screen(img, m * np.array([255, 252, 240], np.float32) * 1.25)
         img = glow(img, 1.15)
-        for n, zoom, dur in (("FACE", .05, 5), ("P3", .04, 4), ("SIDE", .09, 6), ("UPPER", .14, 9), ("SUPER", .26, 16)):
+        for n, zoom, dur in (("FACE", .05, 5), ("P3", .04, 4), ("SIDE", .07, 6), ("UPPER", .08, 8), ("SUPER", .11, 14)):
             k = f - E[n]
             if 0 <= k < dur:
                 (c,), _ = on_screen(HITS[n]["pos"], f)
