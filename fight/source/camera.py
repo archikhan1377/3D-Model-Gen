@@ -35,12 +35,12 @@ def plan():
         lens[s] = path(f[s], [(k[0], k[3]) for k in keys])
 
     # the classic fighting game camera: from the side, keeps both fighters in view
-    def side(a, b, near=4.7, far=8.0, smooth=9):
+    def side(a, b, near=4.05, far=8.0, smooth=9):
         s = slice(a, b)
         mid = gaussian_filter1d((V[s, 0] + C[s, 0]) / 2, smooth, mode="nearest")
         gap = gaussian_filter1d(np.abs(V[s, 0] - C[s, 0]), smooth, mode="nearest")
         high = gaussian_filter1d(np.maximum(C[s, 2] - 1.12, 0), 5, mode="nearest")
-        d = np.clip(3.05 + gap * 1.0, near, far)
+        d = np.clip(2.45 + gap * .96, near, far)
         L = np.stack([mid, -d, 1.18 - high * .35], -1)
         A = np.stack([mid, 0 * mid, 1.13 + high * .45], -1)
         return L, A, np.full(b - a, 36.0)
@@ -71,14 +71,15 @@ def plan():
     shot(a, b, [(a, v + (1.55, -1.25, 1.42), v + (.02, 0, 1.32), 46), (e["BURST2"] - 2, v + (1.35, -1.15, 1.30), v + (.02, 0, 1.20), 46),
                 (e["BURST2"] + 7, v + (2.5, -2.55, .55), v + (.10, 0, .98), 32), (b, v + (2.95, -2.05, .62), v + (.10, 0, 1.0), 33)])
     a, b = b, e["CUT_RUN"]
-    shot(a, b, [(a, (-2.0, -1.9, .32), (0, 0, .75), 34), (b, (-2.35, -1.75, .55), (0, 0, 1.10), 34)])
+    shot(a, b, [(a, (-1.75, -2.2, .32), (0, 0, .72), 34), (e["RAGE"] - 2, (-1.95, -2.35, .42), (0, 0, 1.0), 34), (e["RAGE"] + 5, (-2.25, -2.65, .50), (0, 0, 1.08), 33),
+                (b, (-2.05, -2.45, .55), (0, 0, 1.12), 34)])
     a, b = b, e["CUT_WIN"]
     s = slice(a, b)
-    L, A, Z = side(a, b, 4.6, 7.4, 6)
+    L, A, Z = side(a, b, 4.4, 7.6, 6)
     loc[s], aim[s], lens[s] = L, A, Z
     S = e["SUPER"]
-    arc = path(f[s], [(a, (0, -6, 1.2)), (S - 34, (.05, -5.0, 1.15)), (S, (-1.15, -3.75, .62)), (S + 14, (-1.35, -3.7, .62)), (S + 44, (-.35, -4.6, .85)), (e["CRASH"], (1.55, -4.7, .95)), (b, (1.9, -4.3, .8))])
-    see = path(f[s], [(a, (0, 0, 1.13)), (S - 34, (.0, 0, 1.13)), (S, (.0, 0, 1.22)), (S + 14, (.1, 0, 1.25)), (S + 44, (1.0, 0, 1.30)), (e["CRASH"], (1.9, 0, .80)), (b, (1.95, 0, .72))])
+    arc = path(f[s], [(a, (0, -6, 1.2)), (S - 34, (.05, -5.0, 1.15)), (S, (-1.15, -3.75, .62)), (S + 14, (-1.35, -3.7, .62)), (S + 44, (-.35, -4.6, .85)), (e["CRASH"], (1.40, -5.1, .95)), (b, (1.50, -5.0, .85))])
+    see = path(f[s], [(a, (0, 0, 1.13)), (S - 34, (.0, 0, 1.13)), (S, (.0, 0, 1.22)), (S + 14, (.1, 0, 1.25)), (S + 44, (1.0, 0, 1.30)), (e["CRASH"], (1.50, 0, .92)), (b, (1.55, 0, .90))])
     mix(s, (arc, see, np.full(b - a, 34.0)), ease(f[s], S - 40, S - 14))
     roll[s] += np.radians(5) * path(f[s], [(a, 0), (S - 30, 0), (S, 1), (S + 20, 1), (S + 60, 0), (b, 0)])
     a = b
@@ -89,7 +90,7 @@ def plan():
     n = gaussian_filter1d(rng.normal(size=(N, 5)), .7, axis=0) * 1.6
     amt = np.zeros(N)
     for k, g, dur in (("BLOCK", .022, 7), ("FACE", .045, 10), ("P1", .022, 6), ("P2", .026, 6), ("P3", .034, 8), ("SIDE", .060, 13), ("UPPER", .075, 18),
-                      ("SPLASH", .055, 12), ("SUPER", .11, 26), ("CRASH", .07, 14), ("BURST1", .07, 18), ("ROAR", .06, 20), ("BURST2", .08, 22)):
+                      ("SPLASH", .055, 12), ("SUPER", .11, 26), ("CRASH", .07, 14), ("BURST1", .07, 18), ("ROAR", .06, 20), ("BURST2", .08, 22), ("RAGE", .055, 16)):
         u = f - e[k]
         amt = np.maximum(amt, np.where(u >= 0, g * np.exp(-np.maximum(u, 0) / dur * 2.2), 0))
     cut = np.zeros(N, int)
@@ -108,7 +109,7 @@ def plan():
     for k in range(1, N):
         if q[k] @ q[k - 1] < 0:
             q[k] = -q[k]
-    return dict(loc=loc, quat=q, lens=lens, aim=aim, cut=cut)
+    return dict(loc=loc, quat=q, lens=lens, aim=aim, cut=cut, focus=np.linalg.norm(aim - loc, axis=1))
 
 
 def project(cam, pts, frames=None, w=1280, h=720, sensor=36.0):

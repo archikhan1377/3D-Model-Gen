@@ -21,6 +21,8 @@ def build(with_arena=True, with_fx=True):
     arms = dict(V=bring("volt"), C=bring("cinder"))
     for tag, rig in (("V", V), ("C", C)):
         play(arms[tag], rig, z[tag + "D"].astype(float), z[tag + "P"].astype(float))
+    for m in bpy.data.materials:                                          # glowing skin should not count as thousands of lamps
+        m.cycles.emission_sampling = "NONE"
     cam = camera.plan()
     ob = bl.camera("CAM_Main", (0, -5, 1), (0, 0, 1), 35)
     ob.rotation_mode = "QUATERNION"
@@ -29,6 +31,8 @@ def build(with_arena=True, with_fx=True):
     for i in range(4):
         curve(ob, "rotation_quaternion", cam["quat"][:, i], i)
     curve(ob.data, "lens", cam["lens"])
+    ob.data.dof.use_dof, ob.data.dof.aperture_fstop = True, 1.5             # the city goes softly out of focus
+    curve(ob.data, "dof.focus_distance", cam["focus"])
     sc.camera = ob
     if with_arena:
         import arena

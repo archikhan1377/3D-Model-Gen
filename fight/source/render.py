@@ -11,6 +11,8 @@ w, h, spp = map(int, size.split("x"))
 bpy.ops.wm.open_mainfile(filepath=os.path.abspath(src))
 sc = bpy.context.scene
 bl.cycles(w, h, spp)
+sc.cycles.max_bounces, sc.cycles.diffuse_bounces, sc.cycles.glossy_bounces = 3, 1, 2
+sc.world.cycles.sampling_method = "NONE"
 if "--threads" in sys.argv:
     sc.render.threads_mode, sc.render.threads = "FIXED", int(sys.argv[sys.argv.index("--threads") + 1])
 if "--blur" in sys.argv:

@@ -15,8 +15,8 @@ END = 23.3
 BLOCK, FACE = 8.00, 8.62                          # Cinder's hook is blocked, his next punch lands
 P1, P2, P3, SIDE = 9.62, 9.90, 10.05, 10.74       # Volt answers: right, left, right, side kick
 ROUND, UPPER, SPLASH = 12.15, 12.66, 13.72        # Cinder's roundhouse misses, Volt's uppercut launches him, he lands
-CUT_ROUND1, CUT_CINDER, CUT_CHARGE, CUT_RISE, CUT_RUN, SUPER, CRASH, CUT_WIN = 5.1, 2.9, 14.5, 16.5, 17.35, 18.65, 19.72, 20.7
-BURST1, ROAR, BURST2, RAGE = .95, 3.75, 15.35, 16.95  # power flares
+CUT_ROUND1, CUT_CINDER, CUT_CHARGE, CUT_RISE, CUT_RUN, SUPER, CRASH, CUT_WIN = 5.1, 2.9, 14.5, 16.4, 17.62, 18.65, 19.72, 20.7
+BURST1, ROAR, BURST2, RAGE = .95, 3.75, 15.35, 17.12  # power flares
 
 # freeze = output frames to hold on a hit; slow = (from, to, speed)
 FREEZE = [(BLOCK, 3), (FACE, 5), (P1, 2), (P2, 2), (P3, 3), (SIDE, 6), (UPPER, 8), (SUPER, 12), (CRASH, 2)]
@@ -33,9 +33,9 @@ STANCE = dict(hips=(-6, 6, 0), chest=(8, 8, -3), head=(8, -6, 0), snap=.07, shru
 COIL = dict(hips=(0, 24, 0), chest=(0, 24, 0), head=(0, -6, 0), shrug=8,
             arm_l=((.55, .10, -.85), (-.35, .75, .10)), arm_r=((-.55, .10, -.85), (.35, .75, .10)),
             leg_l=((.50, .62, -.60), (.10, -.35, -.93)), leg_r=((-.50, .62, -.60), (-.10, -.35, -.93)), foot_l=25, foot_r=-25)
-ROARING = dict(hips=(0, -4, 0), chest=(0, -20, 0), head=(0, -10, 0), shrug=12, snap=.10,
-               arm_l=((.88, -.22, -.42), (.62, .50, .12)), arm_r=((-.88, -.22, -.42), (-.62, .50, .12)),
-               leg_l=((.52, .28, -.80), (.10, -.12, -1)), leg_r=((-.52, .28, -.80), (-.10, -.12, -1)), foot_l=32, foot_r=-32)
+ROARING = dict(hips=(0, 2, 0), chest=(0, -10, 0), head=(0, -4, 0), shrug=14, snap=.10,
+               arm_l=((.80, -.10, -.62), (.42, .55, -.28)), arm_r=((-.80, -.10, -.62), (-.42, .55, -.28)),
+               leg_l=((.55, .34, -.78), (.08, -.16, -1)), leg_r=((-.55, .34, -.78), (-.08, -.16, -1)), foot_l=32, foot_r=-32)
 CHARGE = dict(STANCE, chest=(4, 10, 0), arm_l=((.60, .10, -.80), (.35, .80, .05)), arm_r=((-.60, .10, -.80), (-.35, .80, .05)), hand_l=((.35, .8, .1), (.2, .1, -.9)))
 PROUD = dict(hips=(10, -2, 0), chest=(12, -5, 0), head=(-6, 3, 0), arm_l=((.30, -.05, -.95), (.12, .30, -.95)),
              arm_r=((-.55, .42, -.70), (.12, .62, .78)), hand_r=((.05, .35, .94), (-.35, .85, -.35)),
@@ -75,8 +75,8 @@ def volt_moves():
         dict(clip="135_11", map=[(10.2, 2.42), (SIDE, 2.89), (11.15, 3.25)], aim=(2.89, "foot_r"), to=0, pin=(SIDE, .58, .0, "foot_r"), blend=.2),
         GUARD_V | dict(map=[(11.12, 13.72), (11.75, 14.42)], blend=.28),
         dict(clip="144_20", map=[(11.72, 8.32), (ROUND - .04, 8.95), (12.36, 9.05)], aim=(8.9, "chest"), to=-45, pin=(ROUND, .05, .08), blend=.3),
-        dict(clip="13_17", map=[(12.34, 10.80), (UPPER, 11.03), (12.95, 11.14), (13.5, 11.35)], aim=(11.05, "hand_r"), to=0,
-             pin=(UPPER, .84, .12, "hand_r"), blend=.2),
+        dict(clip="13_17", mirror=True, map=[(12.30, 10.78), (UPPER, 11.03), (12.95, 11.14), (13.5, 11.35)], aim=(11.05, "hand_l"), to=0,
+             pin=(UPPER, .84, .02, "hand_l"), blend=.26),
         GUARD_V | dict(map=[(13.5, 13.8), (14.4, 14.4)], blend=.35),
         dict(poses=[(CUT_CHARGE - .03, 0, dict(CHARGE, face=-28)), (15.1, .5, dict(COIL, face=-28)), (BURST2, .22, dict(STANCE, face=-25))],
              pin=(CUT_CHARGE, -1.6, 0), blend=0),
@@ -101,7 +101,8 @@ def cinder_moves():
         dict(clip="90_18", map=[(UPPER, .62), (13.0, .74), (13.4, .92), (SPLASH, 1.06), (14.1, 1.3)], aim=(.45, "chest"), to=180, blend=.12,
              glide=[(UPPER, 0, 0), (13.0, .42, 0), (SPLASH, 1.35, 0), (14.2, 1.75, 0)],
              z=[(UPPER, 1.02), (12.85, 1.45), (13.10, 1.68), (13.35, 1.42), (SPLASH, .17), (13.84, .27), (13.98, .16)]),
-        dict(clip="140_08", map=[(CUT_RISE - .03, 4.30), (17.0, 5.05), (17.3, 5.3)], aim=(5.2, "chest"), to=-165, pin=(17.0, 0, 0), blend=0),
+        dict(clip="140_08", map=[(CUT_RISE - .03, 4.42), (16.9, 5.0), (17.1, 5.2)], aim=(5.2, "chest"), to=-150, pin=(16.9, 0, 0), blend=0),
+        dict(poses=[(16.86, 0, dict(COIL, face=-140)), (RAGE, .20, dict(ROARING, face=-138))], pin=(RAGE, 0, 0), blend=.2),
         dict(clip="09_01", mirror=True, map=[(CUT_RUN - .05, .30), (18.16, 1.10)], aim=(.8, "chest"), to=180, pin=(18.16, .95, 0), blend=0),
         dict(clip="14_02", mirror=True, map=[(18.12, 14.55), (SUPER - .05, 14.84), (SUPER + .1, 14.90)], aim=(14.95, "hand_l"), to=180,
              pin=(SUPER, .50, 0), glide=[(18.12, .55, 0), (SUPER, 0, 0)], blend=.18),
@@ -112,10 +113,10 @@ def cinder_moves():
 
 
 # contacts: (second, attacker, arm or leg + side, victim, joint, offset from that joint in metres)
-CONTACTS = [(BLOCK, "C", "arm_l", "V", "lowerarm_l", (.10, -.02, .10)), (FACE, "C", "arm_l", "V", "head", (.17, -.03, .09)),
+CONTACTS = [(BLOCK, "C", "arm_l", "V", "lowerarm_l", (.10, -.02, .10)), (FACE, "C", "arm_l", "V", "head", (.17, -.04, .05)),
             (P1, "V", "arm_r", "C", "head", (-.20, -.03, .07)), (P2, "V", "arm_l", "C", "head", (-.19, -.03, .06)),
             (P3, "V", "arm_r", "C", "head", (-.20, -.02, .04)), (SIDE, "V", "leg_r", "C", "spine_02", (-.24, 0, .02)),
-            (UPPER, "V", "arm_r", "C", "head", (-.12, -.02, -.07)), (SUPER, "V", "leg_r", "C", "spine_03", (-.24, -.02, .10))]
+            (UPPER, "V", "arm_l", "C", "head", (-.12, -.02, -.07)), (SUPER, "V", "leg_r", "C", "spine_03", (-.24, -.02, .10))]
 CHAIN = {"arm": ("upperarm", "lowerarm", "hand"), "leg": ("thigh", "calf", "foot")}
 
 
@@ -133,7 +134,7 @@ def perform():
     st = np.arange(int(round(END * HZ)) + 1) / HZ
     out = {}
     for tag, rig, moves, slides, loose in (("V", V, volt_moves(), SLIDE_V, [(8.6, 9.0), (18.0, 19.3)]),
-                                           ("C", C, cinder_moves(), SLIDE_C, [(UPPER - .02, 16.45), (SUPER - .1, END)])):
+                                           ("C", C, cinder_moves(), SLIDE_C, [(UPPER - .02, 16.95), (SUPER - .1, END)])):
         D, P = track(rig, END, pinned(moves, slides))
         for m in moves:
             if "lift" in m:
@@ -159,7 +160,7 @@ def perform():
     # extra depth in the duck so the kick clearly misses
     sink(V, D, P, pulse(st, [(11.75, 0), (12.02, .10), (12.28, .12), (12.55, 0)]))
     D, P = out["C"][1:]
-    tense = pulse(st, [(2.9, .5), (3.6, 1), (4.0, 1), (4.6, .5), (5.1, .4), (5.11, 0), (16.5, .5), (17.3, .8), (17.35, 0)])
+    tense = pulse(st, [(2.9, .5), (3.6, 1), (4.0, 1), (4.6, .5), (5.1, .4), (5.11, 0), (16.4, .5), (17.0, 1), (17.6, 1), (17.63, 0)])
     lean(C, D, ("spine_02", "spine_03"), [1.0, 0, 0], noise(.03) * tense)
     push = knock(st, [(P1, .30), (P2, .30), (P3, .42)], .04, .36)
     lean(C, D, ("spine_02", "spine_03", "neck_01"), y, push * .9 + shake(st, [(P3, .05)]))
@@ -170,6 +171,13 @@ def perform():
     snap = knock(st, [(UPPER, 1)], .05, .5)
     lean(C, D, ("neck_01", "head"), y, .75 * snap)
     lean(C, D, ("neck_01", "head"), y, .5 * knock(st, [(SUPER, 1)], .05, .5))
+    # flying backwards from the uppercut: chest up, back arched, arms trailing behind
+    fly = pulse(st, [(UPPER, 0), (UPPER + .22, 1), (13.3, 1), (SPLASH - .02, .0)])
+    C.turn(D, "pelvis", qaxis(np.array([0, 1.0, 0]), .52 * fly))
+    lean(C, D, ("spine_01", "spine_02", "spine_03"), y, .55 * fly)
+    lean(C, D, ("neck_01", "head"), y, .35 * fly)
+    C.aim(D, "upperarm_l", "lowerarm_l", [-.62, -.42, .66], [-.80, -.10, .55], fly * .9)
+    C.aim(D, "upperarm_r", "lowerarm_r", [-.35, .55, .75], [-.75, .15, .62], fly * .9)
 
     # ---- fists and feet really touch
     for t, a, limb, v, joint, off in CONTACTS:
@@ -190,11 +198,11 @@ def perform():
 
     # ---- fingers
     rig, D, P = out["V"]
-    open_l = pulse(st, [(0, .5), (.5, .95), (.8, .95), (1.0, .16), (2.9, .2), (2.92, .9), (15.15, 1), (15.35, .14), (17.3, .2), (17.32, .95), (20.6, .9), (20.68, .45)])
+    open_l = pulse(st, [(0, .5), (.5, .95), (.8, .95), (1.0, .16), (2.9, .2), (2.92, .9), (15.15, 1), (15.35, .14), (17.55, .2), (17.6, .95), (20.6, .9), (20.68, .45)])
     rig.fingers(D, "l", open_l)
     rig.fingers(D, "r", pulse(st, [(0, .6), (.5, 1), (20.6, 1), (20.68, .5), (21.3, 1)]))
     rig, D, P = out["C"]
-    claw = pulse(st, [(3.4, .95), (3.75, .45), (5.0, .5), (5.1, .9), (12.6, .9), (12.8, .3), (17.0, .5), (17.3, .95), (18.6, 1), (18.8, .25)])
+    claw = pulse(st, [(3.4, .95), (3.75, .45), (5.0, .5), (5.1, .9), (12.6, .9), (12.8, .3), (16.95, .6), (17.12, .45), (17.55, .5), (17.63, .95), (18.6, 1), (18.8, .25)])
     rig.fingers(D, "l", claw)
     rig.fingers(D, "r", claw)
 
