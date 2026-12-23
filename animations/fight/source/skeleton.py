@@ -4,6 +4,7 @@ Characters face -Y, stand on Z = 0, and their left side is +X. Poses use friendl
 (forward, left, up). The solver works out elbows and knees by itself (this is called inverse kinematics)."""
 import numpy as np
 from kit import *
+from scipy.ndimage import gaussian_filter1d
 
 FINGERS = ("index", "middle", "ring", "pinky")
 
@@ -78,7 +79,7 @@ def bone_table(J, tails=()):
 # ------------------------------------------------------------ pose description
 def pose(**kw):
     """Neutral standing pose; pass only what differs. Angles in degrees, positions (forward, left, up)."""
-    P = dict(x=0., y=0., yaw=0.,                          # place on the stage, and turn away from facing the opponent
+    P = dict(x=0., y=0., air=0., yaw=0.,                          # place on the stage, and turn away from facing the opponent
              up=0., fwd=0., side=0.,                      # hip offset from standing
              hip=(0, 0, 0), chest=(0, 0, 0), head=(0, 0, 0),   # (bend forward, turn left, lean left)
              tumble=0.,                                   # whole body rotation: + falls onto the back
@@ -132,7 +133,15 @@ def ik(S, T, a, b, pole):
         q = np.array([0, 0, -1.]) - (-u[2]) * u
     q = unit(q)
     x = (a * a - b * b + d * d) / (2 * d)
-    return S + u * x + q * np.sqrt(max(a * a - x * x, 0)), S + u * d
+    return S + u * x + q * np.sqrt(max(a * a - x * x, 0)), S + u * d, u, q
+
+
+def twist(R0, R1, axis):
+    """How far R1 is turned around `axis` compared with R0, in radians."""
+    x = unit(np.cross(axis, (.36, .48, .8)))
+    a = R0 @ (R1.T @ x)
+    a = a - np.dot(a, axis) * axis
+    return float(np.arctan2(np.dot(np.cross(a, x), axis), np.dot(a, x)))
 
 
 class Solver:
@@ -141,9 +150,13 @@ class Solver:
         self.bones = bone_table(self.J, tails)
         self.tails = [t[0] for t in tails]
 
-    def solve(self, P, facing):
-        """Pose -> {bone: 4x4 matrix moving that bone from its resting place to the posed place}."""
+    def solve(self, P, facing, fix=None, rec=None):
+        """Pose -> {bone: 4x4 matrix moving that bone from its resting place to the posed place}.
+
+        `rec` collects the swivel of every limb and `fix` replaces it; see `smooth_solve`."""
         J, B, D = self.J, self.bones, {}
+        fix = fix or {}
+        rec = {} if rec is None else rec
         g = lambda v: np.array([v[1], -v[0], v[2]], float)         # (forward, left, up) -> character axes
 
         def put(name, R, at, rest=None):
@@ -180,32 +193,37 @@ class Solver:
             want = unit(unit(sh0 - c0) + .42 * np.clip(np.linalg.norm(target - sh0) / (a + b), .2, 1.05) * reach + [0, 0, .10])
             put(f"clav.{s}", Rbetween(sh0 - c0, want) @ Rc, c0)
             S = ap(D[f"clav.{s}"], j("shoulder"))
-            E, W = ik(S, target, a, b, T @ g(P[lo + "e"]))
+            E, W, u, q = ik(S, target, a, b, fix.get("arm" + s, T @ g(P[lo + "e"])))
+            rec["arm" + s] = u, q
             du, df = unit(E - S), unit(W - E)
             rd = m(J["arm_dir"])
             rh = unit(np.cross(rd, [0, -1., 0]))                    # resting hinge axis of the elbow
-            h = np.cross(du, df)
-            pole = T @ g(P[lo + "e"])
-            h0 = np.cross(du, -pole)
-            h = unit(h + .02 * unit(h0) * np.sign(np.dot(h, h0) + 1e-9)) if np.linalg.norm(h) > 1e-3 else unit(h0)
+            h = np.cross(u, -q)
             F0 = np.stack([rh, rd, np.cross(rh, rd)], 1)
             frame = lambda d, x: np.stack([(x_ := unit(x - np.dot(x, d) * d)), d, np.cross(x_, d)], 1)
             Ru, Rf = frame(du, h) @ F0.T, frame(df, h) @ F0.T
             Rs = Rbetween(D[f"clav.{s}"][:3, :3] @ rd, du) @ D[f"clav.{s}"][:3, :3]     # swing without twisting
-            put(f"uparm.{s}", Rmix(Rs, Ru, .35), S)
+            rec["upper" + s] = twist(Rs, Ru, du)
+            put(f"uparm.{s}", Raxis(du, -.65 * fix.get("upper" + s, rec["upper" + s])) @ Ru, S)
             put(f"uparm2.{s}", Ru, (S + E) / 2)
             # hand: the palm faces inward and down, then rolls
             inward = T @ turn((0, P["hip"][1] * .5, 0)) @ g((0, -k * .85, -.5))
             n0 = unit(inward - np.dot(inward, df) * df)
             n0 = Raxis(df, k * np.radians(P[lo + "r"])) @ n0
+            if "palm" + s in fix:
+                n0 = fix["palm" + s]
+                n0 = unit(n0 - np.dot(n0, df) * df)
+            rec["palm" + s] = df, n0
             side = np.cross(df, n0)
             bend = Raxis(side, np.radians(-P[lo + "b"]))
             hd, hn = bend @ df, bend @ n0
             H0 = np.stack([rd, m(J["palm"]), np.cross(rd, m(J["palm"]))], 1)
             RH = np.stack([hd, hn, np.cross(hd, hn)], 1) @ H0.T
             RHs = np.stack([df, n0, np.cross(df, n0)], 1) @ H0.T
-            put(f"fore.{s}", Rmix(Rf, RHs, .22), E)
-            put(f"fore2.{s}", Rmix(Rf, RHs, .78), (E + W) / 2)
+            rec["lower" + s] = twist(Rf, RHs, df)
+            tw = fix.get("lower" + s, rec["lower" + s])
+            put(f"fore.{s}", Raxis(df, .22 * tw) @ Rf, E)
+            put(f"fore2.{s}", Raxis(df, .78 * tw) @ Rf, (E + W) / 2)
             put(f"hand.{s}", RH, W)
             # fingers curl around the hand's sideways axis
             curl = P[lo + "c"]
@@ -228,27 +246,28 @@ class Solver:
             # leg
             fy, fp = np.radians(P[lo + "fy"]), np.radians(P[lo + "fp"])
             Rft = Rz(fy) @ Rx(fp)
-            if P["tumble"]:
+            if P["tumble"] % 360:
                 Rft = T @ Rft
             bp = g(P[lo + "f"]) + [0, 0, J["ball"][2]]
+            bp = hp + T @ (bp - hp)                                 # a tumbling body takes its feet along
             ank = bp + Rft @ (j("ankle") - j("ball"))
             H = ap(D["hips"], j("hip"))
             a, b = np.linalg.norm(J["knee"] - J["hip"]), np.linalg.norm(J["ankle"] - J["knee"])
-            pole = T @ g(P[lo + "k"])
-            K, N = ik(H, ank, a, b, pole)
+            K, N, u, q = ik(H, ank, a, b, fix.get("leg" + s, T @ g(P[lo + "k"])))
+            rec["leg" + s] = u, q
             du, df = unit(K - H), unit(N - K)
             r1, r2 = unit(j("knee") - j("hip")), unit(j("ankle") - j("knee"))
             rx = np.array([1., 0, 0])
-            h = np.cross(du, df)
-            h = unit(h) if np.linalg.norm(h) > .03 else unit(np.cross(du, -pole))
+            h = np.cross(u, -q)
             fr = lambda d, x: np.stack([(x_ := unit(x - np.dot(x, d) * d)), d, np.cross(x_, d)], 1)
             Rt, Rk = fr(du, h) @ fr(r1, rx).T, fr(df, h) @ fr(r2, rx).T
             Rs = Rbetween(Rh @ r1, du) @ Rh
-            put(f"thigh.{s}", Rmix(Rs, Rt, .5), H)
+            rec["thigh" + s] = twist(Rs, Rt, du)
+            put(f"thigh.{s}", Raxis(du, -.5 * fix.get("thigh" + s, rec["thigh" + s])) @ Rt, H)
             put(f"thigh2.{s}", Rt, (H + K) / 2)
             put(f"shin.{s}", Rk, K)
             put(f"foot.{s}", Rft, N)
-            flat = smooth(.06, .0, P[lo + "f"][2]) if not P["tumble"] else 0
+            flat = smooth(.06, .0, P[lo + "f"][2]) if not P["tumble"] % 360 else 0
             put(f"toe.{s}", Rft @ Rx(-fp * flat), ap(D[f"foot.{s}"], j("ball")))
         for t in self.tails:
             for i in "12":
@@ -256,8 +275,42 @@ class Solver:
         # place on the stage
         G = np.eye(4)
         G[:3, :3] = Rz(np.radians(facing + P["yaw"]))
-        G[:3, 3] = (P["x"], P["y"], 0)
+        G[:3, 3] = (P["x"], P["y"], P["air"])
         return {n: G @ M for n, M in D.items()}
+
+    def smooth_solve(self, poses, facing, sigma=1.6):
+        """Solve a whole performance so that elbows, knees and wrists swivel smoothly instead of flipping over.
+
+        Hands and feet still land exactly where the poses ask; only the turning around each limb is evened out."""
+        blur = lambda a: gaussian_filter1d(np.asarray(a), sigma, mode="nearest")
+        fixes = [{} for _ in poses]
+
+        def run():
+            recs = [{} for _ in poses]
+            return [self.solve(P, facing, f, r) for P, f, r in zip(poses, fixes, recs)], recs
+
+        for stage in (("armL", "armR", "legL", "legR"), ("palmL", "palmR")):
+            _, recs = run()
+            for key in stage:
+                e, last, frames, ang = None, None, [], []
+                for r in recs:                                      # measure the swivel against a frame that never twists
+                    u, q = r[key]
+                    e = q if e is None else Rbetween(last, u) @ e
+                    e = unit(e - np.dot(e, u) * u)
+                    last = u
+                    frames.append((u, e))
+                    ang.append(np.arctan2(np.dot(np.cross(e, q), u), np.dot(e, q)))
+                for f, (u, e), a in zip(fixes, frames, blur(np.unwrap(ang))):
+                    f[key] = Raxis(u, a) @ e
+        _, recs = run()
+        for key in ("upperL", "upperR", "lowerL", "lowerR", "thighL", "thighR"):
+            out = [recs[0][key]]
+            for r in recs[1:]:
+                a = r[key] + 2 * np.pi * np.round((out[-1] - r[key]) / (2 * np.pi))
+                out.append(a if abs(a) < 4.2 else r[key])            # unwind instead of wringing the limb
+            for f, a in zip(fixes, blur(out)):
+                f[key] = a
+        return run()[0]
 
     def at(self, D, bone, end=0):
         """World position of a bone's head (0) or tail (1)."""

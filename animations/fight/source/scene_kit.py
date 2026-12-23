@@ -189,17 +189,25 @@ def light(name, loc, target, power, size, color, coll="COL_Lights"):
     return o
 
 
-def quick_render(path, w, h, spp=12):
+def settings(w, h, spp=12):
+    """Cycles tuned for speed: few bounces, few samples, and a denoiser to clean up."""
     s = bpy.context.scene
     s.render.engine = "CYCLES"
     c = s.cycles
     c.device, c.samples, c.use_denoising = "CPU", spp, True
     c.denoising_prefilter, c.denoising_quality = "FAST", "FAST"
-    c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transparent_max_bounces = 4, 2, 2, 12
+    c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transparent_max_bounces = 4, 2, 2, 64
+    c.sample_clamp_direct, c.sample_clamp_indirect = 5., 3.           # keeps the edges of bright neon smooth
     c.caustics_reflective = c.caustics_refractive = False
     s.view_settings.view_transform = "AgX"
     s.view_settings.look = "AgX - Medium High Contrast"
-    s.render.resolution_x, s.render.resolution_y = w, h
-    s.render.filepath = path
+    s.view_settings.exposure = .3
+    s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = w, h, 100
+    s.render.image_settings.file_format = "PNG"
     s.render.use_persistent_data = True
+
+
+def quick_render(path, w, h, spp=12):
+    settings(w, h, spp)
+    bpy.context.scene.render.filepath = path
     bpy.ops.render.render(write_still=True)
