@@ -59,8 +59,8 @@ version you'd make first and simplify later.
 | 7 | `post.py` | Adds glow, health bars, titles and sound, and writes the video |
 
 `skincheck.py` bends both fighters through the whole fight and reports skin that stretches like chewing gum. It exists
-because my first version had exactly that: Volt's chin was attached to his neck instead of his skull, and grew 64 times
-too long whenever he looked up.
+because the first version had exactly that: Volt's chin was attached mostly to his neck instead of his skull, and the skin there
+stretched up to 64 times its length when he looked up.
 
 `skeleton.py` works out elbows and knees from where the hands and feet should be. That is called *inverse kinematics*,
 and it's why a punch only needs "put the fist on his chin".
