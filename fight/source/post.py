@@ -510,8 +510,8 @@ def run(args):
             (c,), _ = on_screen(HITS["SUPER"]["pos"], f)
             img = speed_lines(img, c, ramp(f, (E["SUPER"] - 26, 0), (E["SUPER"] - 12, .55), (E["SUPER"], 1), (E["SUPER"] + 18, 0)), f // 2)
         img = grade(img, f)
-        for n, g, dur, col in (("BURST1", .85, 6, (205, 255, 250)), ("ROAR", .55, 5, (255, 220, 190)), ("RAGE", .45, 5, (255, 220, 190)), ("BLOCK", .10, 2, WHITE), ("FACE", .32, 3, WHITE), ("P3", .18, 3, WHITE), ("SIDE", .35, 3, WHITE), ("UPPER", .6, 4, WHITE),
-                               ("BURST2", 1.0, 8, (205, 255, 250)), ("SUPER", 1.0, 7, WHITE)):
+        for n, g, dur, col in (("BURST1", .65, 6, (205, 255, 250)), ("ROAR", .55, 5, (255, 220, 190)), ("RAGE", .45, 5, (255, 220, 190)), ("BLOCK", .10, 2, WHITE), ("FACE", .32, 3, WHITE), ("P3", .18, 3, WHITE), ("SIDE", .35, 3, WHITE), ("UPPER", .6, 4, WHITE),
+                               ("BURST2", .72, 8, (205, 255, 250)), ("SUPER", .75, 7, WHITE)):
             k = f - E[n]
             if 0 <= k < dur:
                 q = g * (1 - k / dur) ** 1.4
