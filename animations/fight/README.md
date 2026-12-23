@@ -58,6 +58,10 @@ version you'd make first and simplify later.
 | 6 | `audio.py` | Builds music, punches and thunder from sine waves and noise |
 | 7 | `post.py` | Adds glow, health bars, titles and sound, and writes the video |
 
+`skincheck.py` bends both fighters through the whole fight and reports skin that stretches like chewing gum. It exists
+because my first version had exactly that: Volt's chin was attached to his neck instead of his skull, and grew 64 times
+too long whenever he looked up.
+
 `skeleton.py` works out elbows and knees from where the hands and feet should be. That is called *inverse kinematics*,
 and it's why a punch only needs "put the fist on his chin".
 

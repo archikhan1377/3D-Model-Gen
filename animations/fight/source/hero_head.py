@@ -115,8 +115,10 @@ def head_part():
     rough = np.clip(.47 + .12 * beard + .05 * noise(v, 90) - .10 * lipm - .07 * bump(ax, 0, .02) * front, .2, 1)
     keepf = v[t][:, :, 2].min(1) > 1.33
     v, t, col, rough = compact(v, t[keepf], col, rough)
+    # the skull and the whole jaw move as one; the bend is spread over the throat and the nape
+    low = np.interp(v[:, 1], [-.055, -.030, .02, .08], [1.530, 1.560, 1.565, 1.580])
     return dict(v=v, f=t, col=col, rough=rough, bump=np.full(len(v), .10), bones=("chest", "neck", "head", "clav.L", "clav.R"), blend=.05,
-                rigid=("head", v[:, 2] - HC[2] > -.105 + .5 * np.clip(v[:, 1] - .0, 0, .1)))
+                rigid=("head", smooth(0, 1, (v[:, 2] - low) / np.interp(v[:, 1], [-.055, -.02], [.012, .055]))))
 
 
 def compact(v, t, *arrays):

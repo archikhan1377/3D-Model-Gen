@@ -156,7 +156,8 @@ def hood_part():
     inside = np.sqrt((q[:, 0] / .12) ** 2 + ((v[:, 1] - .012) / .142) ** 2 + ((v[:, 2] - 1.838) / .155) ** 2) < 1
     c = np.where(inside[:, None], c * .35, c)
     c = mix(c, rgb("#1A0E0C"), .75 * smooth(1.625, 1.592, v[:, 2] + .012 * n))
-    return dict(v=v, f=t, col=c, rough=.88, bump=.30, bones=["head", "neck", "chest", "clav.L", "clav.R"], blend=.06)
+    return dict(v=v, f=t, col=c, rough=.88, bump=.30, bones=["head", "neck", "chest", "clav.L", "clav.R"], blend=.06,
+                rigid=("head", smooth(1.66, 1.77, v[:, 2])))
 
 
 def legs_field(p):

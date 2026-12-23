@@ -90,7 +90,7 @@ def shirt(p):
     shell = smax(shell, hem - z, .003)
     rn = np.hypot(x, y - .024)
     shell = smax(shell, .076 - rn, .003)
-    shell = smax(shell, z - 1.535, .004)
+    shell = smax(shell, z - np.interp(rn, [.095, .125], [1.535, 1.590]), .004)
     return np.minimum(shell, cuff)
 
 
@@ -105,7 +105,7 @@ def shirt_uv(v):
 
 
 def shirt_part():
-    v, t = sculpt(shirt, (-.48, -.26, .80), (.48, .27, 1.56), .0050)
+    v, t = sculpt(shirt, (-.48, -.26, .80), (.48, .27, 1.61), .0050)
     uv, sl, s = shirt_uv(v)
     q = absx(v)
     c = np.full((len(v), 3), 1.0) * (1 + .10 * noise(v, 40)[:, None] + .10 * noise(v, 11, 4)[:, None])
@@ -360,11 +360,21 @@ def gear_part():
     gmap[(q[:, 0] > .24)] = np.where(L, 1, 2)[q[:, 0] > .24]
     gmap[(al > -.05) & (q[:, 0] > .4)] = np.where(L, 3, 4)[(al > -.05) & (q[:, 0] > .4)]
     gmap[(al > .03) & (q[:, 0] > .4)] = np.where(L, 5, 6)[(al > .03) & (q[:, 0] > .4)]
-    gmap[(gmap == 0) & (v[:, 2] < .92) & (v[:, 0] < -.0)] = 8
+    gmap[(gmap == 0) & (v[:, 2] > 1.12)] = np.where(L, 1, 2)[(gmap == 0) & (v[:, 2] > 1.12)]   # inner side of the arm straps
+    gmap[(gmap == 0) & (piece_height(v, f_) < .85) & (v[:, 0] < -.0)] = 8                 # whole pieces only: a pouch must not rip in two
     gmap[(gmap == 0)] = 9
     btn = np.abs(c - CREAM).sum(1) < 1e-4
     gmap[btn] = 7
     return dict(v=v, f=f_, col=c, rough=r, metal=m, bump=np.where(m > .5, .03, .22), bones=bones, blend=.03, groups=gmap, group_names=names)
+
+
+def piece_height(v, f):
+    """For every vertex: the average height of the loose piece it belongs to."""
+    import scipy.sparse as sp, scipy.sparse.csgraph
+    e = np.concatenate([f[:, [i, (i + 1) % f.shape[1]]] for i in range(f.shape[1])])
+    _, lab = sp.csgraph.connected_components(sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(v),) * 2), directed=False)
+    print("gear pieces:", [(int(n), round(float(z), 2)) for n, z in zip(np.bincount(lab), np.bincount(lab, v[:, 2]) / np.bincount(lab)) if n > 400])
+    return (np.bincount(lab, v[:, 2]) / np.bincount(lab))[lab]
 
 
 def mirror_(v):

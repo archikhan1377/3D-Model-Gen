@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 python parts.py hero                         # sculpt Volt
 python parts.py rival                        # sculpt Cinder
 python choreo.py                             # work out the motion and check it
+python skincheck.py                          # look for skin or cloth that stretches too far
 python film.py ../build/fight.blend             # put the Blender scene together
 python render.py ../build/fight.blend ../build/frames
 python audio.py ../build/sound.wav

@@ -49,8 +49,10 @@ def add_mesh(name, v, f, coll, smooth_shade=True):
 
 def attr(ob, name, data, kind):
     a = ob.data.attributes.new(name, kind, "POINT")
+    if name == "Col":                                              # finer steps in the dark, where the eye notices them
+        data = np.round(np.sqrt(np.clip(data, 0, None)) * 255) ** 2 / 65025
     a.data.foreach_set({"FLOAT": "value", "FLOAT_VECTOR": "vector", "FLOAT2": "vector", "FLOAT_COLOR": "color"}[kind],
-                       tidy(data, 8192 if kind == "FLOAT_VECTOR" else 16 if name == "Fx" else 64).ravel())
+                       tidy(data, 8192 if kind == "FLOAT_VECTOR" else 16 if name == "Fx" else 65536 if name == "Col" else 64).ravel())
 
 
 class Nodes:
@@ -160,13 +162,42 @@ def fighter_material(kind, mat):
     return N.finish(b)
 
 
+def uncovered(P, over, name, reach=.09, margin=.035):
+    """Faces of P that are not hidden deep under another garment. What isn't there can't poke through."""
+    from mathutils.bvhtree import BVHTree
+    from scipy.spatial import cKDTree
+    v, f = P["v"].astype(float), P["f"]
+    tree = BVHTree.FromPolygons(over["v"].tolist(), over["f"].tolist())
+    n = np.zeros_like(v)
+    fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+    for i in range(f.shape[1]):
+        np.add.at(n, f[:, i], fn)
+    n *= np.sign(((v - v.mean(0)) * n).sum())                       # make them point outward
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+    side = v * (1, 1, 0) / np.maximum(np.linalg.norm(v[:, :2], axis=1, keepdims=True), 1e-6)
+    low = v[:, 2] < over["v"][:, 2].max()
+    hid = np.zeros(len(v), bool)
+    hid[low] = [any(tree.ray_cast(Vector(p), Vector(d), reach)[0] is not None for d in ds) for p, *ds in zip(v[low], n[low], side[low])]
+    if hid.all() or not hid.any():
+        return f
+    deep = hid & (cKDTree(v[~hid]).query(v)[0] > margin)
+    if name == "tank":                                             # only the front shows between the open shirt halves
+        deep |= (v[:, 1] > 0) | (np.abs(v[:, 0]) > .15)
+    if name == "body":                                             # nothing of the neck shows once the hood is on
+        deep |= hid & (v[:, 2] > 1.62) | (v[:, 2] > 1.70) & (np.hypot(v[:, 0], v[:, 1]) < .13)
+    return f[~deep[f].all(1)]
+
+
 def load_parts(kind, only=None):
     obs = []
     for path in sorted(glob.glob(f"{BUILD}/{kind}_*.npz")):
         name = os.path.basename(path)[len(kind) + 1:-4]
         if only and name not in only:
             continue
-        P = np.load(path, allow_pickle=False)
+        P = dict(np.load(path, allow_pickle=False))
+        over = {("hero", "tank"): "shirt", ("hero", "head"): "shirt", ("rival", "body"): "hood"}.get((kind, name))
+        if over:
+            P["f"] = uncovered(P, np.load(f"{BUILD}/{kind}_{over}.npz"), name)
         ob = add_mesh(f"SM_{kind}_{name}", P["v"], P["f"], f"COL_{kind}")
         attr(ob, "rest", P["v"], "FLOAT_VECTOR")
         one = np.ones((len(P["v"]), 1), np.float32)

@@ -57,12 +57,12 @@ def weights(P, S):
         A_.data[:] = 1
         L = sp.diags(1 / np.maximum(np.asarray(A_.sum(1)).ravel(), 1)) @ A_
         lone = np.asarray(A_.sum(1)).ravel() == 0
-        for _ in range(14 if blend > .04 else 4):
+        for _ in range(45 if blend > .04 else 4):
             W = np.where(lone[:, None], W, .4 * W + .6 * (L @ W))
     if "rigid" in P:                                               # e.g. the skull must not stretch
-        m = P["rigid"]
-        W[m] = 0
-        W[m, names.index(str(P["rigid_bone"]))] = 1
+        k = P["rigid"].astype(np.float32)[:, None]                 # 1 = moves with that bone alone, 0 = as worked out above
+        W = W * (1 - k)
+        W[:, names.index(str(P["rigid_bone"]))] += k[:, 0]
     cut = np.sort(W, 1)[:, -4][:, None]
     W = np.where((W >= cut) & (W > .01), W, 0)
     return W / W.sum(1, keepdims=True), names

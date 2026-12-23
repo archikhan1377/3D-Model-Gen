@@ -31,7 +31,7 @@ def make(job):
                uv=np.broadcast_to(P.get("uv", np.zeros((1, 2))), (n, 2)).astype(np.float32),
                mat=P.get("mat", "std"), bones=np.array(P["bones"]), blend=P.get("blend", .05))
     if "rigid" in P:
-        out["rigid_bone"], out["rigid"] = P["rigid"][0], np.broadcast_to(P["rigid"][1], n)
+        out["rigid_bone"], out["rigid"] = P["rigid"][0], np.broadcast_to(P["rigid"][1], n).astype(np.float32)
     if "groups" in P:
         out["groups"], out["group_names"] = P["groups"].astype(np.int32), np.array(["|".join(g) for g in P["group_names"]])
     np.savez(f"{BUILD}/{kind}_{name}.npz", **out)
