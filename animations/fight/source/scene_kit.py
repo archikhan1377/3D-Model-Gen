@@ -51,8 +51,10 @@ def attr(ob, name, data, kind):
     a = ob.data.attributes.new(name, kind, "POINT")
     if name == "Col":                                              # finer steps in the dark, where the eye notices them
         data = np.round(np.sqrt(np.clip(data, 0, None)) * 255) ** 2 / 65025
+    if name == "Fx":                                               # faint glows too: coarse steps turned their edges green
+        data = np.round(np.sqrt(np.clip(data, 0, None)) * 64) ** 2 / 4096
     a.data.foreach_set({"FLOAT": "value", "FLOAT_VECTOR": "vector", "FLOAT2": "vector", "FLOAT_COLOR": "color"}[kind],
-                       tidy(data, 8192 if kind == "FLOAT_VECTOR" else 16 if name == "Fx" else 65536 if name == "Col" else 64).ravel())
+                       tidy(data, 8192 if kind == "FLOAT_VECTOR" else 4096 if name == "Fx" else 65536 if name == "Col" else 64).ravel())
 
 
 class Nodes:
