@@ -309,7 +309,7 @@ if __name__ == "__main__":
     assert not missing, f"{len(missing)} frames are not rendered yet, e.g. {missing[:5]}"
     ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-i", sound,
                            "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p", "-vf", "scale=out_color_matrix=bt709:out_range=tv",
-                           "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-c:a", "aac", "-b:a", "224k", "-t", f"{N / FPS}", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
+                           "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-c:a", "aac", "-b:a", "256k", "-aac_pns", "0", "-aac_tns", "0", "-af", "volume=-1dB", "-t", f"{N / FPS}", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
     with Pool(4, start, (frames,)) as pool:
         for i, im in enumerate(pool.imap(finish, range(1, N + 1), chunksize=4), 1):
             ff.stdin.write(im.tobytes())
