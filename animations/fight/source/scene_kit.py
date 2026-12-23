@@ -18,6 +18,11 @@ def collection(name):
     return c
 
 
+def tidy(x, steps):
+    """Round to 1/steps. Nobody can see it, and the saved file becomes much smaller."""
+    return (np.round(np.asarray(x, np.float64) * steps) / steps).astype(np.float32)
+
+
 def add_mesh(name, v, f, coll, smooth_shade=True):
     """Fast mesh creation from numpy arrays. Quads whose last two corners match become triangles."""
     me = bpy.data.meshes.new(name)
@@ -29,7 +34,7 @@ def add_mesh(name, v, f, coll, smooth_shade=True):
     else:
         loops, n4, n3 = f.ravel(), 0, len(f)
     me.vertices.add(len(v))
-    me.vertices.foreach_set("co", np.asarray(v, np.float32).ravel())
+    me.vertices.foreach_set("co", tidy(v, 1024 if name.startswith("FX_") else 8192).ravel())
     me.loops.add(len(loops))
     me.loops.foreach_set("vertex_index", loops)
     me.polygons.add(n4 + n3)
@@ -45,7 +50,7 @@ def add_mesh(name, v, f, coll, smooth_shade=True):
 def attr(ob, name, data, kind):
     a = ob.data.attributes.new(name, kind, "POINT")
     a.data.foreach_set({"FLOAT": "value", "FLOAT_VECTOR": "vector", "FLOAT2": "vector", "FLOAT_COLOR": "color"}[kind],
-                       np.asarray(data, np.float32).ravel())
+                       tidy(data, 8192 if kind == "FLOAT_VECTOR" else 16 if name == "Fx" else 64).ravel())
 
 
 class Nodes:
