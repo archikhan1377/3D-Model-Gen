@@ -309,23 +309,33 @@ class Aura:
         (p,), (d,) = on_screen(hip, f)
         p = p / 2
         size = float(np.clip(4.2 / d, .5, 2.2))
-        if self.last is not None:
-            mv = (p - self.last) * .55
-            u = (self.look(0, f * 3.1, f * 7.0) - .5) * 26 * size
-            v = -(5.5 + 9 * self.look(1, 0, f * 9.0)) * size
-            self.b = cv2.remap(self.b, (self.x - u * .55 - float(mv[0])).astype(np.float32), (self.y - v - float(mv[1])).astype(np.float32), cv2.INTER_LINEAR, borderValue=0) * .845
+        mv = (p - self.last) * .55 if self.last is not None else p * 0
         self.last = p
+        z = 1.5 / size                                                    # near fighters get bigger flames
+        seed = None
         if power > 0 and mask.max() > 0:
-            k = int(5 * size) * 2 + 1
-            fat = cv2.GaussianBlur(cv2.dilate(mask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))), (0, 0), 2.2 * size)
-            wisps = np.clip((self.look(2, f * 1.3, f * 10.5, 1.6) - .40) * 3.4, 0, 1)
-            self.b = np.maximum(self.b, fat * wisps * min(power, 1.6))
-        return self.b
+            k = int(2.5 * size) * 2 + 1
+            fat = cv2.GaussianBlur(cv2.dilate(mask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))), (0, 0), 1.2 * size)
+            seed = fat * min(.35 + .75 * power, 1.2)
+        for q in range(3):                                                # three small steps per picture keep the flames smooth
+            g = f + q / 3
+            u = (self.look(0, g * 1.7, g * 9.0, z) - .5) * 12 * size + (self.look(1, g * 4.1, g * 14.0, z * 2.4) - .5) * 10 * size
+            v = (5.5 + 9.0 * self.look(2, 90, g * 8.0, z)) * size          # hot air rises, some of it faster
+            self.b = cv2.remap(self.b, (self.x - (u + float(mv[0])) / 3).astype(np.float32), (self.y + (v - float(mv[1])) / 3).astype(np.float32), cv2.INTER_LINEAR, borderValue=0)
+            bite = self.look(1, 200 + g * 2.3, g * 12.0, z * 2.6)          # cold air eats holes: that makes the tongues
+            self.b = np.clip(self.b * .978 - .006 - .085 * np.clip(bite - .34, 0, 1), 0, 2)
+            if seed is not None:
+                self.b = np.maximum(self.b, seed * np.clip((self.look(2, g * 1.3, g * 11.0, 2.2) - .36) * 3.2, 0, 1))
+        lick = cv2.remap(self.n[0], ((self.x * 3.4 * z + (self.look(1, 0, f * 9.0, z * 2) - .5) * 60) % 511).astype(np.float32), ((self.y * .95 * z + f * 11.5) % 511).astype(np.float32), cv2.INTER_LINEAR)
+        return self.b * np.clip(.30 + 2.1 * (lick - .28), .12, 1.25)
 
 
 def colour(b, col, core):
-    b = b[..., None]
-    return np.clip(b * 1.15, 0, 1) ** 1.35 * col * .80 + np.clip(b - .62, 0, 1) ** 1.2 * 2.0 * core
+    """Dim edge, saturated body, white-hot heart."""
+    b = cv2.GaussianBlur(b, (0, 0), .6)[..., None]
+    s = np.clip((b - .05) / .50, 0, 1)
+    s = s * s * (3 - 2 * s)
+    return s * col * (.38 + .55 * np.clip(b, 0, 1)) + np.clip(b - .66, 0, 1) ** 1.1 * 1.7 * core
 
 
 def screen(a, b):
