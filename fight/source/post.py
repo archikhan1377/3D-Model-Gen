@@ -253,7 +253,7 @@ def words(img, f):
                 paste(img, lettering(line, 34, edge_w=3, spacing=2.5), x - 6 - 200 * (1 - out3((f - start - 5) / 9)), y + 74, 1, fade, 0)
     slam(img, lettering("ROUND 1", 150, glow=(60, 130, 255)), 640, 330, f - (E["CUT_ROUND1"] + 10), 32)
     slam(img, lettering("FIGHT!", 210, fill=((255, 244, 190), (255, 120, 24)), glow=(255, 60, 20)), 640, 330, f - FIGHT_ON, 17, 3.2, 8)
-    slam(img, lettering("K.O.", 300, fill=((255, 246, 200), (255, 70, 30)), edge_w=8, glow=(255, 30, 20)), 640, 345, f - (E["CRASH"] + 3), 40, 3.4, 10)
+    slam(img, lettering("K.O.", 300, fill=((255, 246, 200), (255, 70, 30)), edge_w=8, glow=(255, 30, 20)), 640, 345, f - (E["CRASH"] + 3), 21, 3.4, 7)
     k = f - (E["CUT_WIN"] + 24)
     if k >= 0:
         u = out3(k / 9)
@@ -462,8 +462,8 @@ def run(args):
         mp = os.path.join(BUILD, "masks", f"{f:04d}.png")
         mk = cv2.imread(mp).astype(np.float32) / 255 if os.path.exists(mp) else np.zeros((360, 640, 3), np.float32)
         mv, mc = mk[..., 2], mk[..., 1]
-        pv = np.clip((FX["power_v"][f] - .75) / 2.2, 0, 1.6)
-        pc = np.clip((FX["power_c"][f] - 1.0) / 2.6, 0, 1.3)
+        pv = np.clip((FX["power_v"][f] - .75) / 2.2, 0, 1.12)
+        pc = np.clip((FX["power_c"][f] - 1.0) / 2.6, 0, 1.05)
         av, ac = aura["V"].step(f, mv, pv), aura["C"].step(f, mc, pc)
         if f < a:
             continue

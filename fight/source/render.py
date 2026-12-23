@@ -10,6 +10,9 @@ src, out, a, b, step, size = sys.argv[1:7]
 w, h, spp = map(int, size.split("x"))
 bpy.ops.wm.open_mainfile(filepath=os.path.abspath(src))
 sc = bpy.context.scene
+lost = [i.filepath for i in bpy.data.images if i.source == "FILE" and not i.packed_file and not os.path.exists(bpy.path.abspath(i.filepath))]
+if lost:                                                                # Blender would silently paint these bright pink
+    sys.exit("missing pictures, stopping: " + ", ".join(lost[:5]))
 bl.cycles(w, h, spp)
 sc.cycles.max_bounces, sc.cycles.diffuse_bounces, sc.cycles.glossy_bounces = 3, 1, 2
 sc.world.cycles.sampling_method = "NONE"

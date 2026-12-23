@@ -2,8 +2,8 @@
 import json
 import os
 import numpy as np
-from rig import BUILD, mat_quat, unit
-from scipy.ndimage import gaussian_filter1d
+from rig import BUILD, Rig, mat_quat, unit
+from scipy.ndimage import gaussian_filter1d, maximum_filter1d
 from scipy.interpolate import PchipInterpolator
 
 
@@ -70,6 +70,9 @@ def plan():
     v = np.array([-1.6, 0, 0])
     shot(a, b, [(a, v + (1.55, -1.25, 1.42), v + (.02, 0, 1.32), 46), (e["BURST2"] - 2, v + (1.35, -1.15, 1.30), v + (.02, 0, 1.20), 46),
                 (e["BURST2"] + 7, v + (2.5, -2.55, .55), v + (.10, 0, .98), 32), (b, v + (2.95, -2.05, .62), v + (.10, 0, 1.0), 33)])
+    head = gaussian_filter1d(z["VT"][a:b, Rig("volt").i["head"], 2].astype(float), 4, mode="nearest")   # close-up: follow his face as he crouches and rises
+    w = 1 - ease(f[a:b], e["BURST2"] - 3, e["BURST2"] + 4)
+    aim[a:b, 2] = aim[a:b, 2] * (1 - w) + (head - .20) * w
     a, b = b, e["CUT_RUN"]
     shot(a, b, [(a, (-1.75, -2.2, .32), (0, 0, .72), 34), (e["RAGE"] - 2, (-1.95, -2.35, .42), (0, 0, 1.0), 34), (e["RAGE"] + 5, (-2.25, -2.65, .50), (0, 0, 1.08), 33),
                 (b, (-2.05, -2.45, .55), (0, 0, 1.12), 34)])
@@ -84,6 +87,21 @@ def plan():
     roll[s] += np.radians(5) * path(f[s], [(a, 0), (S - 30, 0), (S, 1), (S + 20, 1), (S + 60, 0), (b, 0)])
     a = b
     shot(a, N, [(a, (1.25, -2.9, .55), (.05, 0, 1.0), 36), (a + 30, (.75, -2.75, .85), (.03, 0, 1.15), 37), (N, (.30, -2.25, 1.25), (.02, 0, 1.30), 38)])
+
+    # the black cinema bars must never cut off a head: tilt up just enough, smoothly, shot by shot
+    for who, tag, tall, a, b in (("volt", "V", .06, 0, e["CUT_CINDER"]), ("cinder", "C", .17, e["CUT_CINDER"], e["CUT_ROUND1"]), ("volt", "V", .06, e["CUT_CHARGE"], e["CUT_RISE"]),
+                                 ("cinder", "C", .17, e["CUT_RISE"], e["CUT_RUN"]), ("volt", "V", .06, e["CUT_WIN"], N)):
+        k = Rig(who).i["head"]
+        top = z[tag + "T"][a:b, k] + [0, 0, tall]
+        for _ in range(3):
+            d = aim[a:b] - loc[a:b]
+            flat = np.linalg.norm(d[:, :2], axis=1)
+            tilt = np.arctan2(d[:, 2], flat)
+            t = top - loc[a:b]
+            far = np.linalg.norm(t[:, :2], axis=1)
+            y = 360 - np.tan(np.arctan2(t[:, 2], far) - tilt) * lens[a:b] / 36 * 1280
+            need = np.maximum(86 - y, 0) / (lens[a:b] / 36 * 1280) * flat
+            aim[a:b, 2] += gaussian_filter1d(maximum_filter1d(need, 13, mode="nearest"), 4, mode="nearest")
 
     # camera shake on hits and power bursts: (moment, strength, how long)
     rng = np.random.default_rng(7)
