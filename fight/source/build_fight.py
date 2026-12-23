@@ -1,6 +1,6 @@
 """Builds the film from nothing, step by step. python3 build_fight.py            everything
                                                python3 build_fight.py 3 4 6 8    only those steps
-                                               python3 build_fight.py --quick    a small rough version in a few minutes"""
+                                               python3 build_fight.py --quick    a small rough version in about 15 minutes"""
 import glob
 import os
 import subprocess

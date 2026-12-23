@@ -62,7 +62,7 @@ You need Python 3.13, [ffmpeg](https://ffmpeg.org/), and Blender as a Python pac
 pip install bpy==5.3.1 numpy scipy pillow opencv-python-headless
 ```
 
-Make a small, rough version of the whole film first (needs about 310 MB of downloads):
+Make a small, rough version of the whole film first (about 15 minutes, plus 310 MB of downloads):
 
 ```bash
 python source/build_fight.py --quick

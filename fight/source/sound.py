@@ -378,7 +378,7 @@ def main():
         fx.put(whoosh(d, lo, hi), T[n] - d * .72, g, P(n) if n != "ROUND" else -.1)
     for n, d, g in (("BURST1", 2.2, .95), ("ROAR", 2.0, .85), ("BURST2", 2.8, 1.15), ("RAGE", 1.8, .85), ("UPPER", 1.6, .70), ("SUPER", 3.0, 1.25), ("SPLASH", 1.0, .60), ("CRASH", 1.6, .95)):
         fx.put(boom(d), T[n], g)
-    for n, d, g in (("BURST1", 2.4, .55), ("BURST2", 3.0, .75), ("UPPER", 1.6, .35), ("SUPER", 3.0, .75)):
+    for n, d, g in (("BURST1", 2.4, .38), ("BURST2", 3.0, .75), ("UPPER", 1.6, .35), ("SUPER", 3.0, .75)):
         fx.put(thunder(d), T[n], g, R.uniform(-.2, .2))
     for n, g in (("SPLASH", .5), ("CRASH", .6)):
         fx.put(hit(.55), T[n], g, side(Z["CP"][E[n]], E[n]))
@@ -412,21 +412,22 @@ def main():
                    (T["UPPER"], .1, 1.2, 1.4, .62), (T["BURST2"], .1, .5, 1.2, .50), (T["SUPER"], .10, .5, 1.4, .60), (T["CRASH"], .10, 1.6, 2.4, .95)])
 
     # ---- announcer
-    for n, t, g in (("volt", T["BURST1"] + .55, 1.35), ("cinder", T["ROAR"] + .30, .9), ("round1", T["CUT_ROUND1"] + .33, 1.0), ("fight", T["FIGHT"] - .02, 1.15), ("ko", T["CRASH"] + .10, 1.25), ("wins", T["CUT_WIN"] + .80, 1.05)):
+    for n, t, g in (("volt", T["BURST1"] + .80, 1.9), ("cinder", T["ROAR"] + .30, .9), ("round1", T["CUT_ROUND1"] + .33, 1.0), ("fight", T["FIGHT"] - .02, 1.15), ("ko", T["CRASH"] + .10, 1.25), ("wins", T["CUT_WIN"] + .80, 1.35)):
         say.put(voice(n), t, g)
 
     # ---- mix: music steps back when someone speaks or a big hit lands
     t = np.arange(len(music.a)) / SR
     duck = np.ones(len(t))
     for n, d in (("volt", 1.0), ("cinder", 1.0), ("round1", 1.2), ("fight", .7), ("ko", 1.2), ("wins", 1.4)):
-        a = dict(volt=T["BURST1"] + .55, cinder=T["ROAR"] + .30, round1=T["CUT_ROUND1"] + .33, fight=T["FIGHT"], ko=T["CRASH"] + .1, wins=T["CUT_WIN"] + .8)[n]
+        a = dict(volt=T["BURST1"] + .80, cinder=T["ROAR"] + .30, round1=T["CUT_ROUND1"] + .33, fight=T["FIGHT"], ko=T["CRASH"] + .1, wins=T["CUT_WIN"] + .8)[n]
         duck = np.minimum(duck, np.interp(t, [a - .05, a, a + d, a + d + .3], [1, .55, .55, 1]))
     for n, k in (("SIDE", .6), ("UPPER", .3), ("SUPER", .15), ("BURST2", .5), ("CRASH", .4)):
         duck = np.minimum(duck, np.interp(t, [T[n] - .01, T[n], T[n] + .25, T[n] + .9], [1, k, k, 1]))
     muffled = filt(music.a.T, "low", 700).T
     slow = np.interp(t, [T["UPPER"], T["UPPER"] + .05, T["SPLASH"] - .1, T["SPLASH"]], [0, 1, 1, 0])[:, None]
     mus = music.a * (1 - slow) + muffled * slow
-    stems = dict(music=room(mus, 1.0, 4500, .14) * duck[:, None] * .44, drums=room(drums.a, .8, 5000, .12) * np.sqrt(duck)[:, None] * .52, fx=room(fx.a, 1.7, 4200, .22) * .80,
+    quiet = np.interp(t, [T["BURST1"] + .70, T["BURST1"] + .80, T["BURST1"] + 1.35, T["BURST1"] + 1.7], [1, .28, .28, 1])[:, None]     # let his name through
+    stems = dict(music=room(mus, 1.0, 4500, .14) * duck[:, None] * .44, drums=room(drums.a, .8, 5000, .12) * np.sqrt(duck)[:, None] * .52, fx=room(fx.a, 1.7, 4200, .22) * .80 * quiet,
                  announcer=room(say.a, 1.9, 3800, .26) * .82, crowd=np.pad(cheer * .80, ((0, len(music.a) - LEN), (0, 0))))
     if "--stems" in sys.argv:                                            # for checking the balance of the layers
         np.savez(os.path.join(BUILD, "stems.npz"), **{k: v[:LEN:4].astype(np.float32) for k, v in stems.items()})
