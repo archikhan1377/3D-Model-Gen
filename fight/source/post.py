@@ -545,9 +545,9 @@ def main():
         print(sum(ex.map(run, jobs)), "frames finished")
     if len(sys.argv) <= 4 or "--video" in sys.argv:
         snd = os.path.join(BUILD, "sound.wav")
-        extra = ["-i", snd, "-c:a", "aac", "-b:a", "192k", "-shortest"] if os.path.exists(snd) else []
+        extra = ["-i", snd, "-c:a", "aac", "-b:a", "256k", "-shortest"] if os.path.exists(snd) else []
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", "30", "-start_number", str(a), "-i", os.path.join(tmp, "%04d.jpg"), *extra,
-                        "-c:v", "libx264", "-crf", "19", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], check=True)
+                        "-c:v", "libx264", "-crf", "16", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], check=True)
         print("saved", out)
 
 

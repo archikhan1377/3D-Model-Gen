@@ -9,8 +9,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 BUILD = os.path.join(HERE, "..", "build")
 quick = "--quick" in sys.argv
-frames = "../build/frames_quick" if quick else "../build/frames"
-size = "480x270x2" if quick else "1280x720x5"
+frames = "../build/frames_quick" if quick else "../build/frames_hd"
+size = "480x270x2" if quick else "1920x1080x5"
 film = "../build/quick.mp4" if quick else "../VOLT_vs_CINDER.mp4"
 STEPS = {
     1: ("download the free ingredients", [["get_data.py"]]),
