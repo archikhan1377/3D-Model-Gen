@@ -22,7 +22,7 @@ def hexs(h):
 C = {k: hexs(v) for k, v in dict(
     base="#CC926A", light="#DDAE86", glow="#E7BE98", red="#B9684A", shade="#A56448", deep="#7C412E", neck="#C1855F", ink="#3E1B12",
     lip_up="#8D4C3B", lip_low="#C47F6B", lip_hi="#D99C88", stubble="#8A6248", hair="#38261C", scalp="#1B1514", brow="#2A1C16",
-    inside="#4A1D18", lid="#B4724F").items()}
+    inside="#4A1D18", lid="#B4724F", wet="#A5524A").items()}
 
 
 # ------------------------------------------------------------ drawing on the pictures' pixel grid
@@ -259,6 +259,11 @@ def paint(s, ao):
     ink_a = np.maximum(ink.on(s), lash.on(s))
     ink_a = np.maximum(ink_a, S().line([(700, 742), (680, 760), (664, 778)], 1.5, .7, .35).line([(688, 738), (668, 758)], 1.2, .7, .28).on(s))
     col = mix(col, C["ink"], ink_a * .88)
+
+    # the wet inner side of the lips: hidden while the mouth is shut, seen when he talks
+    near = (np.abs(p[:, 0]) < .036) & (z > .034) & (z < .062) & (p[:, 1] < -.040) & (p[:, 1] > -.080)
+    wet = near * smooth(.42, .22, ao)
+    col = mix(col, C["wet"], wet)
 
     # ---- roughness
     rough = .56 + .05 * noise(p, 420, 5)

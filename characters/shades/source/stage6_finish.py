@@ -111,9 +111,7 @@ def run():
             bpy.data.collections.remove(bpy.data.collections[c])
     bpy.ops.outliner.orphans_purge(do_recursive=True)
     print(f"[6] model: {sum(tris(o) for o in model):,} triangles, outlines: {sum(tris(o) for o in ink):,}")
-    save("6_export")                            # plain materials, for the exporter
-    see_through(brown); see_through(black)
-    save("6_scene")
+    save("6_finish")
 
 
 if __name__ == "__main__":
