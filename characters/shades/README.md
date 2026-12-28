@@ -5,15 +5,15 @@
 A comic-style bust made from two drawings: one front view, one side view. He talks, blinks, winks
 and peeks over his sunglasses. Everything is built by the scripts in `source/`.
 
-**Watch him:** [shades_talk.mp4](shades_talk.mp4) (12 seconds, with sound)
+**Watch him** (with sound): ["Ami Bangali!"](shades_bangali.mp4) and ["You like the shirt?"](shades_talk.mp4)
 
 ## Which file do I need?
 
 | File | Use it for |
 |---|---|
 | `Shades.blend` | Opening and changing him in Blender 5.3 or newer. Keep it next to `textures/`. |
-| `Shades.glb` | Godot, Unity (with the glTFast package), web pages. Face shapes, bones and all four clips are inside. |
-| `voice.mp3` | His line, to play together with the Talk clip. |
+| `Shades.glb` | Godot, Unity (with the glTFast package), web pages. Face shapes, bones and all five clips are inside. |
+| `voice_bangali.mp3`, `voice.mp3` | His lines, to play together with the Bangali and Talk clips. |
 | `textures/` | The painted images: skin, eyes, hair, lenses, shirt. |
 | `viewer.html` | A 3D viewer. Run `python -m http.server` in this folder, then open `localhost:8000/viewer.html`. |
 
@@ -34,25 +34,26 @@ and peeks over his sunglasses. Everything is built by the scripts in `source/`.
 
 ## Make him move
 
-**Play a clip.** Click his skeleton (`RIG_Shades`), then open the *Dope Sheet* and switch it to *Action Editor*.
-Pick a clip from the list and press **space**.
+**Watch everything.** Press **space**. All five clips are on the timeline one after another, with his voice in
+the right places. The names under the timeline show where each one starts.
 
 | Clip | What happens |
 |---|---|
+| `AN_Shades_Bangali` | 4 s. "আমি বাঙালি!" (*Ami Bangali*, "I'm Bengali!") |
 | `AN_Shades_Idle` | 10 s, loops. Breathes, looks around, blinks |
 | `AN_Shades_Talk` | 7 s. "Hey! You like the shirt? Yeah. It's pretty peachy." |
 | `AN_Shades_Peek` | 6 s. The sunglasses slide down, he looks at you and winks |
 | `AN_Shades_Wow` | 4 s. Surprise, then a laugh |
 
-**Pose the face yourself.** With `RIG_Shades` selected, open the orange *Object* tab on the right and find
+**Pose the face yourself.** First switch the show off: open the *Nonlinear Animation* editor and untick
+*Show A* and *Show B*. Then click his skeleton (`RIG_Shades`), open the orange *Object* tab on the right and find
 *Custom Properties*. Those are 16 sliders: `jaw`, `smile_L`, `brow_up_R`, `blink_L` and so on. Drag them.
 To keep a pose, hover over a slider and press **I**. That saves a key at the current moment.
 
 **Turn the head.** Press **Ctrl+Tab** for Pose Mode, click the `head` bone, press **R** and move the mouse.
 Move the `look` bone and both eyes follow it.
 
-- **A slider jumps back?** The clip is still in charge. Click the **X** next to the clip's name first.
-- **He speaks during the other clips?** The sound belongs to Talk. Open *Playback* under the timeline and tick *Mute*.
+**Change a clip.** In the *Nonlinear Animation* editor, click its strip and press **Tab** to edit it, then **Tab** again when you're done.
 
 ## How it works
 
@@ -69,7 +70,7 @@ Move the `look` bone and both eyes follow it.
 | 8 | `stage8_perform.py` | **The acting.** When he nods, blinks and smiles, and which mouth shape goes with which sound |
 | 9 | `stage9_export.py` | Writes the files, then opens them again to check them |
 
-`make_voice.py` records his line and `render_film.py` renders the video. You only need them to change those.
+`make_voice.py` records his lines and `render_film.py` renders the videos. You only need them to change those.
 
 ### Five ideas worth stealing
 
@@ -121,7 +122,7 @@ Good first experiments (each takes under half a minute):
 
 ## Limits
 
-- He can say the line he has. For a new one, change `LINE` in `make_voice.py`, run it, then rebuild with `8 9`.
+- He knows two lines. For a new one, change `LINES` in `make_voice.py`, run it, then rebuild with `8 9`.
   Sounds he hasn't used yet may need a mouth shape in the `MOUTH` list, and the nods are timed to this line.
 - The sunglasses hide his eyes, so blinks only show from the side or during the peek.
 - It's a detailed display model. For a game character it would need a lighter version.
@@ -131,4 +132,7 @@ Good first experiments (each takes under half a minute):
 ## Credits
 
 - Starting head and basic face movements: [MakeHuman](http://www.makehumancommunity.org/), public domain (CC0)
-- Voice: "Bryce" for [Piper](https://github.com/OHF-Voice/piper1-gpl), public domain. A computer voice, not a recording of anyone saying this line
+- Voices: both are computer voices made with [Piper](https://github.com/OHF-Voice/piper1-gpl), not recordings of anyone saying these lines
+  - English: "Bryce", public domain
+  - Bengali: speaker 00779 from Google's [Bengali speech recordings](https://www.openslr.org/37/), licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+    If you share something with this voice, credit it like this

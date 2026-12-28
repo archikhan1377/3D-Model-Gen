@@ -1,4 +1,4 @@
-"""Stage 9: write Shades.blend, Shades.glb and voice.mp3, then open the GLB again and compare it with the original."""
+"""Stage 9: write Shades.blend, Shades.glb and his voice as MP3, then open the GLB again and compare it with the original."""
 import json, struct, subprocess
 import numpy as np
 from common import *
@@ -62,6 +62,39 @@ def add_faces(path, tracks):
     return j
 
 
+SOUNDS = {"Bangali": ("bangali.wav", "voice_bangali.mp3"), "Talk": ("line.wav", "voice.mp3")}
+SHOW = ["Bangali", "Talk", "Peek", "Wow", "Idle"]
+
+
+def timeline():
+    """Put all clips one after another, melting into each other, with his voice in the right places. Press space and he does everything."""
+    s, rig = bpy.context.scene, bpy.data.objects["RIG_Shades"]
+    ad, melt = rig.animation_data, 12
+    ad.action = None
+    under, over = ad.nla_tracks.new(), ad.nla_tracks.new()
+    under.name, over.name = "Show A", "Show B"
+    ed = s.sequence_editor_create()
+    s.timeline_markers.clear()
+    at = 0
+    for i, n in enumerate(SHOW):
+        act = bpy.data.actions["AN_Shades_" + n]
+        long = int(act.frame_end - act.frame_start)
+        st = (over if i % 2 else under).strips.new(n, at, act)
+        st.name, st.extrapolation, st.blend_type = n, "HOLD_FORWARD" if i == len(SHOW) - 1 else "NOTHING", "REPLACE"
+        if i % 2:                                                        # the upper track fades in and out over the lower one
+            st.blend_in, st.blend_out = melt, melt
+        s.timeline_markers.new(n, frame=at)
+        if n in SOUNDS:
+            ed.strips.new_sound(n, os.path.join(OUT, SOUNDS[n][1]), 1, at).sound.pack()
+        at += long - melt
+    s.frame_start, s.frame_end = 0, at + melt
+    s.sync_mode = "AUDIO_SYNC"                                           # a slow computer skips pictures, never sound
+    s.render.resolution_x, s.render.resolution_y = 1080, 1350
+    s.cycles.samples, s.cycles.preview_samples = 64, 24
+    s.cycles.use_denoising = s.cycles.use_preview_denoising = True
+    s.frame_set(0)
+
+
 def run():
     glb = os.path.join(OUT, "Shades.glb")
     load("8_perform")
@@ -98,14 +131,13 @@ def run():
     skin = next(o for o in got if o.name.startswith("SM_Head_Skin"))
     assert {k.name for k in skin.data.shape_keys.key_blocks} >= set(SLIDERS), "a face slider went missing"
     print(f"[9] Shades.glb: {os.path.getsize(glb) / 1e6:.1f} MB, {want[1]:,} triangles, {want[2]} pieces, {len(SLIDERS)} face shapes, clips {', '.join(c[10:] for c in clips)}, reopened OK")
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(VOICE, "line.wav"), "-c:a", "libmp3lame", "-q:a", "3", os.path.join(OUT, "voice.mp3")], check=True)
+    for wav, mp3 in SOUNDS.values():
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(VOICE, wav), "-c:a", "libmp3lame", "-q:a", "3", os.path.join(OUT, mp3)], check=True)
     load("8_perform")
     for m in bpy.data.materials:
         if m.name.startswith("MAT_Ink"):
             see_through(m)
-    s = bpy.context.scene                                               # his line plays along on the timeline
-    ed = s.sequence_editor_create()
-    ed.strips.new_sound("Voice", os.path.join(OUT, "voice.mp3"), 1, 0).sound.pack()
+    timeline()
     for im in bpy.data.images:
         if im.source == "FILE" and im.filepath:
             im.filepath = "//textures/" + os.path.basename(bpy.path.abspath(im.filepath))
@@ -114,7 +146,7 @@ def run():
     for im in bpy.data.images:
         if im.source == "FILE":
             assert os.path.exists(bpy.path.abspath(im.filepath)) and im.size[0] > 0, im.filepath
-    print(f"[9] Shades.blend: {os.path.getsize(os.path.join(OUT, 'Shades.blend')) / 1e6:.1f} MB, {len(bpy.data.actions)} clips")
+    print(f"[9] Shades.blend: {os.path.getsize(os.path.join(OUT, 'Shades.blend')) / 1e6:.1f} MB, {len(bpy.data.actions)} clips on a {bpy.context.scene.frame_end / FPS:.0f} s timeline")
 
 
 if __name__ == "__main__":

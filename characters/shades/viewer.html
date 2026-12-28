@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Shades in 3D</title>
-<meta name="claude:search" content="An animated 3D character: a comic-style bust of a man with gold octagon sunglasses, stubble and a peach-print shirt. Buttons make him talk with sound, peek over his sunglasses and wink, or laugh. Sixteen face sliders pose his mouth, brows and eyelids. Drag to turn him, take the glasses off, or show the clay sculpt and wireframe. Similar to a model viewer or facial rig demo.">
+<meta name="claude:search" content="An animated 3D character: a comic-style bust of a man with gold octagon sunglasses, stubble and a peach-print shirt. Buttons make him say Ami Bangali or another line with sound, peek over his sunglasses and wink, or laugh. Sixteen face sliders pose his mouth, brows and eyelids. Drag to turn him, take the glasses off, or show the clay sculpt and wireframe. Similar to a model viewer or facial rig demo.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Figtree:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -30,7 +30,8 @@ button[aria-pressed=true]{background:var(--on);color:var(--on-ink)}
 input[type=range]{width:100%;height:28px;margin:0;accent-color:var(--on);cursor:pointer}
 #reset{width:100%;margin-top:6px;background:var(--on);color:var(--on-ink)}
 button:focus-visible,input:focus-visible{outline:3px solid var(--on);outline-offset:2px}
-@media(max-width:760px){button{padding:0 11px;font-size:15px}nav{justify-content:center;gap:6px;padding-bottom:12px}header{padding-top:12px}#face{width:min(230px,58vw);font-size:14px;max-height:calc(100% - 230px)}#face label{font-size:13px;min-height:30px}
+@media(max-width:1180px){button{padding:0 11px;font-size:15px}}
+@media(max-width:760px){button{padding:0 9px;font-size:14.5px}nav{justify-content:center;gap:6px;padding-bottom:12px}header{padding-top:12px}#face{width:min(230px,58vw);font-size:14px;max-height:calc(100% - 230px)}#face label{font-size:13px;min-height:30px}
 .posing #views{display:none}
 #face{inset:auto 12px 134px;width:auto;max-height:32vh;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
 #face.open{display:grid}#face label{grid-template-columns:minmax(0,1fr);gap:0}#face input{height:26px}#reset{grid-column:1/-1}}
@@ -42,12 +43,13 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--on);outline-off
   <div id="stage"></div>
   <header>
     <h1>Shades</h1>
-    <p>Drag to turn him. Press Talk with your sound on.</p>
+    <p>Drag to turn him. Sound on!</p>
   </header>
   <p id="load" role="status">Loading the model…</p>
   <section id="face" aria-label="Face sliders"></section>
   <nav>
     <fieldset id="acts" aria-label="Acting">
+      <button id="bangali" data-clip="Bangali" aria-pressed="false">Ami Bangali</button>
       <button id="talk" data-clip="Talk" aria-pressed="false">Talk</button>
       <button id="peek" data-clip="Peek" aria-pressed="false">Peek</button>
       <button id="wow" data-clip="Wow" aria-pressed="false">Wow</button>
@@ -159,17 +161,20 @@ $('face').addEventListener('input', e => { manual[e.target.dataset.k] = +e.targe
 $('reset').addEventListener('click', () => { for (const k in manual) { manual[k] = 0; $('s_' + k).value = 0; } });
 $('pose').addEventListener('click', e => { const on = !pressed(e.target); press(e.target, on); $('face').classList.toggle('open', on); document.querySelector('main').classList.toggle('posing', on); size(); });
 
-const voice = new Audio('voice.mp3'); voice.preload = 'auto';
+const voices = { Talk: new Audio('voice.mp3'), Bangali: new Audio('voice_bangali.mp3') };
+for (const a of Object.values(voices)) a.preload = 'auto';
+let voice = null;                                                // the line he is saying right now
 let mixer, clips = {}, now, faces = [], bones = {}, rest = null;
 function play(name) {
   const next = clips[name];
   if (!next) return;
   for (const b of $('acts').querySelectorAll('[data-clip]')) press(b, b.dataset.clip === name);
-  voice.pause();
+  voice?.pause();
+  voice = voices[name] ?? null;
   next.reset(); next.enabled = true; next.setEffectiveWeight(1).play();
   if (now && now !== next) now.crossFadeTo(next, name === 'Idle' ? .45 : .2);
   now = next;
-  if (name === 'Talk') { voice.currentTime = 0; voice.play().catch(() => {}); }      // no sound allowed? he still moves his lips
+  if (voice) { voice.currentTime = 0; voice.play().catch(() => {}); }      // no sound allowed? he still moves his lips
 }
 $('acts').addEventListener('click', e => { if (e.target.dataset.clip) play(pressed(e.target) ? 'Idle' : e.target.dataset.clip); });
 
@@ -184,7 +189,7 @@ function act(dt) {
     faces.forEach((m, i) => { for (let k = 0; k < rest.w[i].length; k++) m.morphTargetInfluences[k] = rest.w[i][k]; });
     for (const b in bones) bones[b].quaternion.copy(rest.q[b]);
   }
-  if (now === clips.Talk && !voice.paused && Math.abs(voice.currentTime - now.time) > .04) now.time = voice.currentTime;   // lips stay with the sound
+  if (voice && !voice.paused && Math.abs(voice.currentTime - now.time) > .04) now.time = voice.currentTime;   // lips stay with the sound
   mixer.update(dt);
   rest = { w: faces.map(m => m.morphTargetInfluences.slice()), q: Object.fromEntries(Object.entries(bones).map(([k, b]) => [k, b.quaternion.clone()])) };
   faces.forEach(m => { for (const k in m.morphTargetDictionary) m.morphTargetInfluences[m.morphTargetDictionary[k]] = Math.min(1, m.morphTargetInfluences[m.morphTargetDictionary[k]] + manual[k]); });
@@ -240,13 +245,13 @@ try {
   for (const o of parts) o.frustumCulled = false;
   mixer = new THREE.AnimationMixer(gltf.scene);
   for (const c of gltf.animations) clips[c.name.replace('AN_Shades_', '')] = mixer.clipAction(c);
-  for (const n of ['Talk', 'Peek', 'Wow']) { clips[n].setLoop(THREE.LoopOnce); clips[n].clampWhenFinished = true; }
+  for (const n of ['Bangali', 'Talk', 'Peek', 'Wow']) { clips[n].setLoop(THREE.LoopOnce); clips[n].clampWhenFinished = true; }
   mixer.addEventListener('finished', () => play('Idle'));
   play('Idle');
 
   show();
   note.remove();
-  window.shades = { camera, orbit, renderer, scene, parts, at, play, clips, voice, manual, step: act, get now() { return now; } };
+  window.shades = { camera, orbit, renderer, scene, parts, at, play, clips, voices, manual, step: act, get now() { return now; } };
 } catch (err) {
   note.textContent = 'The model could not be loaded. Reload the page to try again.';
   console.error(err);

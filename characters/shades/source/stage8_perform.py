@@ -1,6 +1,7 @@
-"""Stage 8, acting. Four clips at 30 frames per second, stored as Actions on RIG_Shades:
+"""Stage 8, acting. Five clips at 30 frames per second, stored as Actions on RIG_Shades:
 
 AN_Shades_Idle   10 s, loops: breathing, looking about, blinking
+AN_Shades_Bangali  says "Ami Bangali!" (voice/bangali.wav), and he means it
 AN_Shades_Talk   the line in voice/line.wav, with matching lips
 AN_Shades_Peek   lets his sunglasses slide down for a look and a wink
 AN_Shades_Wow    surprise, then a laugh
@@ -94,20 +95,20 @@ MOUTH = {  # speech sound: slider positions
     "h": dict(jaw=.22), "e": dict(jaw=.42, ee=.55), "ɛ": dict(jaw=.52, ee=.35), "a": dict(jaw=.68), "ɪ": dict(jaw=.22, ee=.55), "i": dict(jaw=.14, ee=.85),
     "u": dict(jaw=.12, oo=.8), "j": dict(jaw=.12, ee=.4, oo=.2), "l": dict(jaw=.28, ee=.15), "k": dict(jaw=.24, ee=.2), "ð": dict(jaw=.2, lip_up=.2),
     "ə": dict(jaw=.28), "ʃ": dict(jaw=.10, oo=.55, lip_up=.35), "ɜ": dict(jaw=.24, oo=.45), "t": dict(jaw=.12, ee=.35, lip_up=.15), "s": dict(jaw=.06, ee=.6, lip_up=.2),
-    "p": dict(), "m": dict(), "b": dict(), "ɹ": dict(jaw=.14, oo=.5), "ᵻ": dict(jaw=.2, ee=.5)}
+    "ŋ": dict(jaw=.30, ee=.12), "p": dict(), "m": dict(), "b": dict(), "ɹ": dict(jaw=.14, oo=.5), "ᵻ": dict(jaw=.2, ee=.5)}
 SILENT = set("^$ .!?,ˈˌ_")
 
 
-def lipsync(clip, start=0.):
+def lipsync(clip, line="line", start=0.):
     """One mouth shape per speech sound. Lips arrive a touch early, as they do in real life."""
-    d = json.load(open(os.path.join(VOICE, "line.json")))
+    d = json.load(open(os.path.join(VOICE, line + ".json")))
     marks, shapes = d["sounds"], []
     for i, (p, a, b) in enumerate(marks):
         if p == "ː" and shapes:                                         # "long" mark: hold the sound before it
             shapes[-1][2] = b
         elif p in MOUTH:
             shapes.append([p, a, b])
-        elif p == "ˈ":                                                  # stress mark: its time belongs to the next vowel
+        elif p in "ˈˌ":                                                 # stress mark: its time belongs to the next vowel
             marks[i + 1][1] = a
         elif p in "^$!?." and (not shapes or shapes[-1][0] != "-"):
             shapes.append(["-", a, b])
@@ -172,6 +173,30 @@ def talk(rig):
     return c.write()
 
 
+def bangali(rig):
+    d = json.load(open(os.path.join(VOICE, "bangali.json")))
+    n = d["length"]
+    ami = d["sounds"][1][1]                                                # when "ami" and "bangali" start, and when he's done
+    ban = next(a for p, a, _ in d["sounds"] if p == "b")
+    end = next(b for p, _, b in reversed(d["sounds"]) if p == "i")
+    c = Clip(rig, "Bangali", n)
+    lipsync(c, "bangali")
+    # chin dips, lifts on "ami", lands on BAN-gali, then stays up: proud
+    c.turn("head", "nod", (0, 0), (ami - .12, 3.5), (ami + .16, -4), (ban + .12, 7), (end + .05, -8), (end + .55, -6), (end + .8, 1), (end + 1.05, -5), (n - .1, -3))
+    c.turn("neck", "nod", (0, 0), (ami, .5), (ban + .15, 3), (end + .1, -3.5), (n - .1, -1.5))
+    c.turn("head", "tilt", (0, 0), (ami + .1, 2), (ban + .1, -1), (end + .15, -5), (n - .1, -3.5))
+    c.turn("head", "look", (0, 0), (ami, 3), (ban + .1, -2), (end + .15, 4), (n - .1, 2))
+    c.gaze((0, 0, 0), (ami, 0, .02), (n - .2, 0, 0))
+    c.blink(ami - .14, end + .22, end + .95)
+    for s, k in (("L", 1), ("R", .8)):
+        c.slide("brow_up_" + s, (0, 0), (ami - .15, 0), (ami + .1, .55 * k), (ban + .02, .15), (ban + .28, .5 * k), (end + .1, .95 * k), (end + .7, .75 * k), (n - .1, .3 * k))
+        c.slide("smile_" + s, (0, .1), (ami, .35 * k), (ban, .4 * k), (end - .05, .55), (end + .2, 1), (n - .5, .95 * k), (n, .6 * k))
+    c.slide("squint", (0, 0), (end, .05), (end + .25, .55), (n - .1, .3))
+    c.slide("ee", (end + .12, .0), (end + .3, .35), (end + .9, .3), (n - .2, 0))                      # the grin shows some teeth
+    c.slide("lip_up", (end + .12, 0), (end + .3, .25), (end + .9, .2), (n - .2, 0))
+    return c.write()
+
+
 def peek(rig):
     c = Clip(rig, "Peek", 5.6)
     # chin drops, the sunglasses follow a moment later and stop with a tiny bounce
@@ -218,10 +243,10 @@ def run():
     rig = bpy.data.objects["RIG_Shades"]
     s = bpy.context.scene
     s.render.fps = FPS
-    acts = [f(rig) for f in (idle, talk, peek, wow)]
+    acts = [f(rig) for f in (bangali, talk, peek, wow, idle)]
     s.timeline_markers.clear()
-    rig.animation_data.action = acts[1]
-    s.frame_start, s.frame_end = 0, int(acts[1].frame_end)
+    rig.animation_data.action = acts[0]
+    s.frame_start, s.frame_end = 0, int(acts[0].frame_end)
     s.frame_set(0)
     save("8_perform")
 
