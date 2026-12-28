@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shades in 3D</title>
+<meta name="claude:search" content="An animated 3D character: a comic-style bust of a man with gold octagon sunglasses, stubble and a peach-print shirt. Buttons make him say Ami Bangali or another line with sound, peek over his sunglasses and wink, or laugh. Sixteen face sliders pose his mouth, brows and eyelids. Drag to turn him, take the glasses off, or show the clay sculpt and wireframe. Similar to a model viewer or facial rig demo.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Figtree:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d9d0c3,#6b2b2d);--glow:light-dark(#efe8dc,#9c4540);--ink:light-dark(#2b2a36,#fbe9dc);--panel:light-dark(#fbf6ee,#3a1719);--on:light-dark(#2f2e3c,#f0897b);--on-ink:light-dark(#ffffff,#2a0f10)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(circle at 50% 45%,var(--glow),var(--bg) 62%);color:var(--ink);font:500 16px/1.5 Figtree,system-ui,sans-serif;overflow:hidden}
+main{position:relative;height:100%;display:flex;flex-direction:column}
+#stage{position:absolute;inset:0}
+#stage canvas{display:block;touch-action:none;cursor:grab}
+#stage canvas:active{cursor:grabbing}
+header{position:relative;padding:18px max(4vw,16px) 0;pointer-events:none}
+h1{font:400 clamp(34px,6vw,52px)/1.05 Shrikhand,Georgia,serif;margin:0 0 4px}
+p{margin:0}
+#load{position:absolute;inset:auto 0 46%;text-align:center;font-weight:700;pointer-events:none}
+nav{position:relative;margin-top:auto;padding:0 max(4vw,16px) 18px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:end;pointer-events:none}
+fieldset{pointer-events:auto;border:0;margin:0;padding:5px;background:var(--panel);border-radius:14px;display:flex;flex-wrap:wrap;gap:4px}
+button{font:700 16px/1 Figtree,system-ui,sans-serif;color:var(--ink);background:none;border:0;border-radius:10px;min-height:44px;padding:0 15px;cursor:pointer}
+button[aria-pressed=true]{background:var(--on);color:var(--on-ink)}
+#face{position:absolute;right:max(4vw,16px);top:16px;width:min(300px,46vw);max-height:calc(100% - 190px);overflow-y:auto;background:var(--panel);border-radius:14px;padding:12px 14px;display:none}
+#face.open{display:block}
+#face label{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:center;gap:8px;min-height:34px;font-size:15px}
+input[type=range]{width:100%;height:28px;margin:0;accent-color:var(--on);cursor:pointer}
+#reset{width:100%;margin-top:6px;background:var(--on);color:var(--on-ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--on);outline-offset:2px}
+@media(max-width:1180px){button{padding:0 11px;font-size:15px}}
+@media(max-width:760px){button{padding:0 9px;font-size:14.5px}nav{justify-content:center;gap:6px;padding-bottom:12px}header{padding-top:12px}#face{width:min(230px,58vw);font-size:14px;max-height:calc(100% - 230px)}#face label{font-size:13px;min-height:30px}
+.posing #views{display:none}
+#face{inset:auto 12px 134px;width:auto;max-height:32vh;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
+#face.open{display:grid}#face label{grid-template-columns:minmax(0,1fr);gap:0}#face input{height:26px}#reset{grid-column:1/-1}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+</head>
+<body>
+<main>
+  <div id="stage"></div>
+  <header>
+    <h1>Shades</h1>
+    <p>Drag to turn him. Sound on!</p>
+  </header>
+  <p id="load" role="status">Loading the model…</p>
+  <section id="face" aria-label="Face sliders"></section>
+  <nav>
+    <fieldset id="acts" aria-label="Acting">
+      <button id="bangali" data-clip="Bangali" aria-pressed="false">Ami Bangali</button>
+      <button id="talk" data-clip="Talk" aria-pressed="false">Talk</button>
+      <button id="peek" data-clip="Peek" aria-pressed="false">Peek</button>
+      <button id="wow" data-clip="Wow" aria-pressed="false">Wow</button>
+      <button id="pose" aria-pressed="false" aria-controls="face">Sliders</button>
+    </fieldset>
+    <fieldset id="views" aria-label="Camera">
+      <button id="front" data-a="0">Front</button>
+      <button id="left" data-a="90">Side</button>
+      <button id="back" data-a="180">Back</button>
+    </fieldset>
+    <fieldset id="shows" aria-label="Show">
+      <button id="glasses" aria-pressed="true">Glasses</button>
+      <button id="ink" aria-pressed="true">Ink</button>
+      <button id="clay" aria-pressed="false">Clay</button>
+      <button id="wire" aria-pressed="false">Wire</button>
+    </fieldset>
+  </nav>
+</main>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const $ = id => document.getElementById(id), note = $('load');
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+$('stage').append(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
+scene.environmentIntensity = .42;
+const lamp = (color, power, x, y, z) => { const l = new THREE.DirectionalLight(color, power); l.position.set(x, y, z); l.target.position.set(0, .3, 0); scene.add(l, l.target); return l; };
+const key = lamp('#fff3e4', 2.3, -.8, 1.35, 1.6);             // soft main light, upper left as in the drawing
+lamp('#eef0ff', .7, 1.4, .6, 1.2);
+lamp('#ffcf98', 2.4, -1.3, 1.1, -1);                           // warm sun catching the hair from behind
+lamp('#dfe6ff', 1.0, 1.2, 1, -1.1);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.radius = 4; key.shadow.normalBias = .0012; key.shadow.bias = -.0004;
+Object.assign(key.shadow.camera, { left: -.3, right: .3, top: .32, bottom: -.32, near: .5, far: 4 });
+
+const camera = new THREE.PerspectiveCamera(20, 1, .05, 20);
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.target.set(0, .262, -.01);
+orbit.enableDamping = true; orbit.enablePan = false;
+orbit.minDistance = .45; orbit.maxDistance = 4; orbit.maxPolarAngle = 2.1;
+let goal = null, dist = 1.7;
+const at = (deg, tilt = .06, d = dist) => new THREE.Vector3().setFromSphericalCoords(d, Math.PI / 2 - tilt, deg * Math.PI / 180).add(orbit.target);
+camera.position.copy(at(26, .08));
+
+function size() {
+  const w = $('stage').clientWidth, h = $('stage').clientHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.fov = 2 * Math.atan(Math.max(.165, .136 * h / w)) * 180 / Math.PI;     // keep both shoulders in frame on phones
+  const sheet = w <= 760 && document.querySelector('.posing') ? .16 : 0;                  // slide him up above the slider sheet
+  if (sheet) camera.setViewOffset(w, h, 0, h * sheet, w, h); else camera.clearViewOffset();
+  camera.updateProjectionMatrix();
+}
+const watch = new ResizeObserver(size); watch.observe($('stage'));
+
+const press = (b, on) => b.setAttribute('aria-pressed', on);
+const pressed = b => b.getAttribute('aria-pressed') === 'true';
+const parts = [], lines = [];
+// Light in a browser passes straight through cheeks, so the mouth is shaded by hand: the deeper inside, the darker.
+function mouthPaint(o) {
+  const g = o.geometry, p = g.attributes.position, n = g.attributes.normal, c = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const deep = THREE.MathUtils.smoothstep(p.getZ(i), .012, .057);
+    const s = (.10 + .90 * deep) * (.38 + .62 * Math.max(0, n.getZ(i))) * (.88 + .12 * n.getY(i));
+    c.set([o.material.color.r * s, o.material.color.g * s, o.material.color.b * s], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  return new THREE.MeshBasicMaterial({ vertexColors: true });
+}
+const throat = new THREE.MeshBasicMaterial({ color: '#1a0605' });
+const clay = new THREE.MeshStandardMaterial({ color: '#c9a48c', roughness: .62 });
+const claySkin = clay.clone();
+
+function show() {
+  const g = pressed($('glasses')), i = pressed($('ink')), c = pressed($('clay')), w = pressed($('wire'));
+  for (const o of parts) {
+    const ink = o.name.startsWith('INK_'), worn = o.name.includes('Glasses');
+    o.visible = (!ink || (i && !c && !w)) && (!worn || g);
+    if (!ink) o.material = c && !o.name.includes('Mouth') && o.material !== throat ? (o.name.includes('Skin') ? claySkin : clay) : o.userData.paint;
+  }
+  for (const l of lines) l.visible = w && l.userData.of.visible;
+}
+for (const id of ['glasses', 'ink', 'clay', 'wire']) $(id).addEventListener('click', e => { press(e.target, !pressed(e.target)); show(); });
+$('views').addEventListener('click', e => {
+  if (!e.target.dataset.a) return;
+  goal = at(+e.target.dataset.a);
+  if (calm) { camera.position.copy(goal); goal = null; }
+});
+orbit.addEventListener('start', () => { goal = null; });
+
+// ---------------------------------------------------------------- acting
+const LABELS = { jaw: 'Open mouth', smile_L: 'Smile, his left', smile_R: 'Smile, his right', frown: 'Frown', oo: 'Lips: oo', ee: 'Lips: ee', lip_up: 'Show teeth', sneer: 'Nose scrunch',
+  brow_up_L: 'Left brow up', brow_up_R: 'Right brow up', brow_down: 'Angry brows', brow_worry: 'Worried brows', blink_L: 'Close left eye', blink_R: 'Close right eye', wide: 'Eyes wide', squint: 'Squint' };
+const manual = Object.fromEntries(Object.keys(LABELS).map(k => [k, 0]));
+$('face').innerHTML = Object.entries(LABELS).map(([k, t]) => `<label for="s_${k}">${t}<input type="range" id="s_${k}" data-k="${k}" min="0" max="1" step=".01" value="0"></label>`).join('') + '<button id="reset">Reset face</button>';
+$('face').addEventListener('input', e => { manual[e.target.dataset.k] = +e.target.value; });
+$('reset').addEventListener('click', () => { for (const k in manual) { manual[k] = 0; $('s_' + k).value = 0; } });
+$('pose').addEventListener('click', e => { const on = !pressed(e.target); press(e.target, on); $('face').classList.toggle('open', on); document.querySelector('main').classList.toggle('posing', on); size(); });
+
+const voices = { Talk: new Audio('voice.mp3'), Bangali: new Audio('voice_bangali.mp3') };
+for (const a of Object.values(voices)) a.preload = 'auto';
+let voice = null;                                                // the line he is saying right now
+let mixer, clips = {}, now, faces = [], bones = {}, rest = null;
+function play(name) {
+  const next = clips[name];
+  if (!next) return;
+  for (const b of $('acts').querySelectorAll('[data-clip]')) press(b, b.dataset.clip === name);
+  voice?.pause();
+  voice = voices[name] ?? null;
+  next.reset(); next.enabled = true; next.setEffectiveWeight(1).play();
+  if (now && now !== next) now.crossFadeTo(next, name === 'Idle' ? .45 : .2);
+  now = next;
+  if (voice) { voice.currentTime = 0; voice.play().catch(() => {}); }      // no sound allowed? he still moves his lips
+}
+$('acts').addEventListener('click', e => { if (e.target.dataset.clip) play(pressed(e.target) ? 'Idle' : e.target.dataset.clip); });
+
+// his eyes and head follow the mouse a little while he idles
+const mouse = new THREE.Vector2(), lead = new THREE.Vector2(), nudge = new THREE.Quaternion();
+$('stage').addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !e.buttons) mouse.set(e.offsetX / $('stage').clientWidth * 2 - 1, 1 - e.offsetY / $('stage').clientHeight * 2); });
+$('stage').addEventListener('pointerleave', () => mouse.set(0, 0));
+
+function act(dt) {
+  if (!mixer) return;
+  if (rest) {                                                     // undo last frame's extras before the clip moves on
+    faces.forEach((m, i) => { for (let k = 0; k < rest.w[i].length; k++) m.morphTargetInfluences[k] = rest.w[i][k]; });
+    for (const b in bones) bones[b].quaternion.copy(rest.q[b]);
+  }
+  if (voice && !voice.paused && Math.abs(voice.currentTime - now.time) > .04) now.time = voice.currentTime;   // lips stay with the sound
+  mixer.update(dt);
+  rest = { w: faces.map(m => m.morphTargetInfluences.slice()), q: Object.fromEntries(Object.entries(bones).map(([k, b]) => [k, b.quaternion.clone()])) };
+  faces.forEach(m => { for (const k in m.morphTargetDictionary) m.morphTargetInfluences[m.morphTargetDictionary[k]] = Math.min(1, m.morphTargetInfluences[m.morphTargetDictionary[k]] + manual[k]); });
+  const away = Math.abs(Math.atan2(camera.position.x - orbit.target.x, camera.position.z - orbit.target.z));
+  const pull = calm || now !== clips.Idle || away > 1.2 ? 0 : 1;
+  lead.lerp(tipTo.copy(mouse).multiplyScalar(pull), 1 - Math.exp(-dt * 6));
+  for (const [b, yaw, pitch] of [['head', .16, .10], ['L_eye', .28, .16], ['R_eye', .28, .16]]) {
+    if (!bones[b]) continue;
+    // turn in the bone's parent space, where up is known from the rest pose
+    const p = bones[b].parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(p), side = new THREE.Vector3(1, 0, 0).applyQuaternion(p);
+    bones[b].quaternion.premultiply(nudge.setFromAxisAngle(side, -lead.y * pitch)).premultiply(nudge.setFromAxisAngle(up, lead.x * yaw));
+  }
+}
+const tipTo = new THREE.Vector2();
+
+try {
+  const res = await fetch('Shades.glb');
+  if (!res.ok) throw new Error(res.status);
+  const reader = res.body.getReader(), chunks = [];
+  for (let got = 0; ;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value); got += value.length;
+    note.textContent = `Loading the model… ${(got / 1e6).toFixed(1)} MB`;
+  }
+  const gltf = await new GLTFLoader().parseAsync(await new Blob(chunks).arrayBuffer(), '');
+  gltf.scene.traverse(o => { if (o.isMesh) parts.push(o); });
+  const sharp = renderer.capabilities.getMaxAnisotropy();
+  for (const o of parts) {
+    if (o.name.startsWith('INK_')) {
+      o.material = new THREE.MeshBasicMaterial({ color: o.name.includes('Skin') ? '#32160e' : '#0f0b0c' });
+      continue;
+    }
+    if (o.name.startsWith('SM_Mouth')) o.material = mouthPaint(o);
+    if (o.material.name === 'MAT_MouthInside') o.material = throat;
+    o.userData.paint = o.material;
+    if (o.material.map) o.material.map.anisotropy = sharp;
+    if (o.name.includes('Skin') && o.material.normalMap) { claySkin.normalMap = o.material.normalMap; claySkin.needsUpdate = true; }
+    const lens = o.name.includes('Lens');
+    o.castShadow = !lens; o.receiveShadow = !lens;
+    const wires = new THREE.MeshBasicMaterial({ color: '#2b1712', wireframe: true, transparent: true, opacity: .28, polygonOffset: true, polygonOffsetFactor: -2 });
+    let l;
+    if (o.isSkinnedMesh) { l = new THREE.SkinnedMesh(o.geometry, wires); l.bind(o.skeleton, o.bindMatrix); } else l = new THREE.Mesh(o.geometry, wires);
+    if (o.morphTargetInfluences) l.morphTargetInfluences = o.morphTargetInfluences;
+    l.position.copy(o.position); l.quaternion.copy(o.quaternion); l.scale.copy(o.scale);
+    l.userData.of = o; l.visible = l.frustumCulled = false; lines.push(l);
+  }
+  for (const l of lines) l.userData.of.parent.add(l);
+  scene.add(gltf.scene);
+  faces = parts.filter(o => o.morphTargetDictionary);
+  gltf.scene.traverse(o => { if (['head', 'L_eye', 'R_eye'].includes(o.name)) bones[o.name] = o; });
+  for (const o of parts) o.frustumCulled = false;
+  mixer = new THREE.AnimationMixer(gltf.scene);
+  for (const c of gltf.animations) clips[c.name.replace('AN_Shades_', '')] = mixer.clipAction(c);
+  for (const n of ['Bangali', 'Talk', 'Peek', 'Wow']) { clips[n].setLoop(THREE.LoopOnce); clips[n].clampWhenFinished = true; }
+  mixer.addEventListener('finished', () => play('Idle'));
+  play('Idle');
+
+  show();
+  note.remove();
+  window.shades = { camera, orbit, renderer, scene, parts, at, play, clips, voices, manual, step: act, get now() { return now; } };
+} catch (err) {
+  note.textContent = 'The model could not be loaded. Reload the page to try again.';
+  console.error(err);
+}
+
+const clock = new THREE.Timer();
+renderer.setAnimationLoop(t => {
+  clock.update(t);
+  act(Math.min(clock.getDelta(), .1));
+  if (goal) {                                                     // swing around the head, not through it
+    const a = new THREE.Spherical().setFromVector3(camera.position.clone().sub(orbit.target)), b = new THREE.Spherical().setFromVector3(goal.clone().sub(orbit.target));
+    const turn = Math.atan2(Math.sin(b.theta - a.theta), Math.cos(b.theta - a.theta));
+    a.theta += turn * .12; a.phi += (b.phi - a.phi) * .12; a.radius += (b.radius - a.radius) * .12;
+    camera.position.setFromSpherical(a).add(orbit.target);
+    if (Math.abs(turn) < .002 && Math.abs(b.radius - a.radius) < .002) goal = null;
+  }
+  orbit.update();
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
