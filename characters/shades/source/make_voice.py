@@ -10,12 +10,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BUILD = os.environ.get("SHADES_BUILD", os.path.join(HERE, "..", "build"))
 PIPER = "https://huggingface.co/rhasspy/piper-voices/resolve/main/"
 BRYCE, BENGALI = "en/en_US/bryce/medium/en_US-bryce-medium.onnx", "bn/bn_BD/google/medium/bn_BD-google-medium.onnx"
+# Every recording comes out a little different. If a word sounds mumbled, run it again or make it slower.
 # name: (voice, speaker number, what it means, silence before it, [(text, silence after it in seconds, speed: bigger = slower)])
 LINES = {
     "line": (BRYCE, None, "Hey! You like the shirt? Yeah. It's pretty peachy.", .35,
              [("Hey!", .55, 1.0), ("You like the shirt?", .95, 1.02), ("Yeah.", .45, 1.12), ("It's pretty [[ pˈiːtʃi ]].", .5, 1.08)]),
     # [[ ]] holds a word in phonetic spelling: without it the voice says "peaky"
-    "bangali": (BENGALI, 4, "আমি বাঙালি! (Ami Bangali: I'm Bengali!)", .45, [("আমি বাঙালি!", 1.75, 1.1)]),
+    "bangali": (BENGALI, 4, "আমি বাঙালি! (Ami Bangali: I'm Bengali!)", .45, [("আমি বাঙালি!", 1.7, 1.35)]),
 }
 
 
@@ -32,7 +33,7 @@ def record(name):
     sound, marks = [np.zeros(int(lead * sr))], []
     for text, gap, speed in parts:
         t = sum(map(len, sound)) / sr
-        for c in v.synthesize(text, SynthesisConfig(speaker_id=speaker, length_scale=speed, noise_scale=.55, noise_w_scale=.6), include_alignments=True):
+        for c in v.synthesize(text, SynthesisConfig(speaker_id=speaker, length_scale=speed, noise_scale=.45, noise_w_scale=.35), include_alignments=True):
             assert c.phoneme_alignments, "this voice has no timing information"
             for p in c.phoneme_alignments:
                 d = p.num_samples / sr

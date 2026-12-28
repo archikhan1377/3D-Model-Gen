@@ -107,18 +107,21 @@ def lipsync(clip, line="line", start=0.):
         if p == "ː" and shapes:                                         # "long" mark: hold the sound before it
             shapes[-1][2] = b
         elif p in MOUTH:
-            shapes.append([p, a, b])
+            shapes.append([p, a, b, i > 0 and marks[i - 1][0] in "ˈˌ"])
         elif p in "ˈˌ":                                                 # stress mark: its time belongs to the next vowel
             marks[i + 1][1] = a
         elif p in "^$!?." and (not shapes or shapes[-1][0] != "-"):
-            shapes.append(["-", a, b])
-    for i, (p, a, b) in enumerate(shapes):
+            shapes.append(["-", a, b, False])
+    pop = -1.
+    for i, (p, a, b, stressed) in enumerate(shapes):
         pose = MOUTH.get(p, {})
-        t = start + a + (b - a) * (.35 if p in "ptbmk" else .45) - .075
+        t = start + a + (b - a) * (.35 if p in "ptbmk" else .62 if stressed else .45) - .075
         if p in "pbm":                                                  # lips stay pressed until the sound pops
-            t = start + a - .055
+            t, pop = start + a - (.03 if p == "m" else .055), start + b + .025
             for s in ("jaw", "ee", "oo", "lip_up"):
-                clip.slide(s, (start + a + .012, 0))
+                clip.slide(s, (max(start + b - .02, t + .04), 0))
+        else:
+            t = max(t, pop)                                             # the next sound waits for the pop
         for s in ("jaw", "ee", "oo", "lip_up"):
             clip.slide(s, (t, pose.get(s, 0)))
             if b - a > .16 and pose:                                    # long sounds stay open
